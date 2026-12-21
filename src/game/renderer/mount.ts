@@ -1,10 +1,23 @@
 import type { Application, Container } from "pixi.js";
 import { street } from "../content/scenes";
-import type { Size } from "../types";
-import { project } from "./projection";
+import type { Cell, Scene } from "../types";
+import { toCell } from "../world/grid";
+import {
+  clampCamera,
+  fit,
+  panBy,
+  toScreen,
+  toWorld,
+  zoomWithin,
+  type Camera,
+} from "./camera";
+import { bindInput } from "./input";
 
 const PINE = 0x163c34;
 const MAX_RESOLUTION = 2;
+/** Where Home keeps its usual text-editing meaning. */
+const FORM_FIELD =
+  "input, textarea, select, [contenteditable]:not([contenteditable='false'])";
 
 /**
  * Starts one Pixi application inside `host` and returns its handle immediately.
@@ -43,8 +56,10 @@ export function mountGame(
 
     // Pixi's resizeTo only reacts to window resizes, so watch the host as well.
     const observer = new ResizeObserver(() => app.resize());
+    let detachCamera = () => {};
     teardown = () => {
       observer.disconnect();
+      detachCamera();
       app.destroy({ removeView: true }, { children: true });
     };
     // Unmounted while init was pending: an Application is only safe to destroy now.
@@ -53,7 +68,9 @@ export function mountGame(
     // The world container. Screen-space overlays would be its siblings.
     const world = drawStreet(street);
     app.stage.addChild(world);
-    keepCentered(app, world, street.size);
+    detachCamera = attachCamera(app, world, street, () => {
+      // S1-005 sends the tapped cell to the session as a walk command.
+    });
 
     app.canvas.style.display = "block";
     host.appendChild(app.canvas);
@@ -75,14 +92,52 @@ export function mountGame(
   };
 }
 
-/** Centers the block at zoom 1. S1-004 replaces this with the camera. */
-function keepCentered(app: Application, world: Container, size: Size): void {
-  const middle = project({ x: size.width / 2, y: size.height / 2 });
-  const place = () =>
-    world.position.set(
-      Math.round(app.screen.width / 2 - middle.x),
-      Math.round(app.screen.height / 2 - middle.y),
-    );
-  app.renderer.on("resize", place);
-  place();
+/**
+ * Shows `world` through a camera that follows drags, the wheel and Home. Taps
+ * are picked through the same transform that draws. Returns the disposer.
+ */
+function attachCamera(
+  app: Application,
+  world: Container,
+  scene: Scene,
+  onCell: (cell: Cell) => void,
+): () => void {
+  let camera = fit(scene, app.screen);
+
+  const show = (next: Camera) => {
+    camera = next;
+    // World art is drawn in projected px, whose origin is world (0,0).
+    const origin = toScreen({ x: 0, y: 0 }, camera, app.screen);
+    world.position.set(origin.x, origin.y);
+    world.scale.set(camera.zoom);
+  };
+
+  const onResize = () => show(clampCamera(camera, scene, app.screen));
+
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== "Home") return;
+    // Leave browser shortcuts and text editing alone.
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const { target } = event;
+    if (target instanceof Element && target.closest(FORM_FIELD)) return;
+    event.preventDefault();
+    show(fit(scene, app.screen));
+  };
+
+  const unbindInput = bindInput(
+    app.canvas,
+    (px) => onCell(toCell(toWorld(px, camera, app.screen))),
+    (delta) => show(clampCamera(panBy(camera, delta), scene, app.screen)),
+    (px, factor) =>
+      show(zoomWithin(camera, px, factor, scene, app.screen)),
+  );
+  app.renderer.on("resize", onResize);
+  window.addEventListener("keydown", onKeyDown);
+  show(camera);
+
+  return () => {
+    unbindInput();
+    window.removeEventListener("keydown", onKeyDown);
+    app.renderer.off("resize", onResize);
+  };
 }

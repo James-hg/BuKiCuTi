@@ -1,0 +1,218 @@
+import { describe, expect, it } from "vitest";
+import { street } from "../content/scenes";
+import type { Point, Size } from "../types";
+import { cellCenter, toCell } from "../world/grid";
+import {
+  clampCamera,
+  fit,
+  panBy,
+  toScreen,
+  toWorld,
+  zoomAt,
+  zoomWithin,
+  type Camera,
+} from "./camera";
+import { project, unproject } from "./projection";
+
+const laptop: Size = { width: 1280, height: 720 };
+const desktop: Size = { width: 1440, height: 900 };
+const narrow: Size = { width: 600, height: 900 };
+
+const { width, height } = street.size;
+const groundCorners: Point[] = [
+  { x: 0, y: 0 },
+  { x: width, y: 0 },
+  { x: width, y: height },
+  { x: 0, y: height },
+];
+/** Just in front of the teal door. */
+const door = cellCenter(street.sites[0].approach);
+
+/** The camera at a multiple of fit, looking at a world point. */
+function at(times: number, focus: Point, view: Size): Camera {
+  return { centerPx: project(focus), zoom: fit(street, view).zoom * times };
+}
+
+function expectNear(actual: Point, expected: Point) {
+  expect(actual.x).toBeCloseTo(expected.x, 6);
+  expect(actual.y).toBeCloseTo(expected.y, 6);
+}
+
+describe("screen transform", () => {
+  const camera: Camera = { centerPx: { x: 100, y: 300 }, zoom: 2 };
+
+  it("puts the camera center at the middle of the view", () => {
+    expectNear(toScreen(unproject(camera.centerPx), camera, laptop), {
+      x: 640,
+      y: 360,
+    });
+  });
+
+  it("scales projected offsets by the zoom", () => {
+    // World (1,0) projects to (48,24).
+    expect(toScreen({ x: 1, y: 0 }, camera, laptop)).toEqual({
+      x: 640 + (48 - 100) * 2,
+      y: 360 + (24 - 300) * 2,
+    });
+  });
+
+  it("inverts", () => {
+    const world = { x: 3.25, y: 9.75 };
+    expectNear(
+      toWorld(toScreen(world, camera, laptop), camera, laptop),
+      world,
+    );
+  });
+});
+
+describe("fit", () => {
+  it.each([laptop, desktop, narrow])(
+    "shows the whole ground with a 32 px margin at %o",
+    (view) => {
+      const camera = fit(street, view);
+      const corners = groundCorners.map((c) => toScreen(c, camera, view));
+      const left = Math.min(...corners.map((c) => c.x));
+      const right = Math.max(...corners.map((c) => c.x));
+      const top = Math.min(...corners.map((c) => c.y));
+      const bottom = Math.max(...corners.map((c) => c.y));
+
+      expect(left).toBeGreaterThanOrEqual(32 - 1e-6);
+      expect(top).toBeGreaterThanOrEqual(32 - 1e-6);
+      // Centered, and tight on at least one axis.
+      expect(view.width - right).toBeCloseTo(left, 6);
+      expect(view.height - bottom).toBeCloseTo(top, 6);
+      expect(Math.min(left, top)).toBeCloseTo(32, 6);
+    },
+  );
+
+  it("stays usable in a view smaller than its margins", () => {
+    const { zoom } = fit(street, { width: 0, height: 0 });
+    expect(zoom).toBeGreaterThan(0);
+    expect(Number.isFinite(zoom)).toBe(true);
+  });
+});
+
+describe("picking", () => {
+  it.each([1, 2, 3])("round-trips every cell at %i× fit", (times) => {
+    for (const view of [laptop, desktop]) {
+      const camera = at(times, { x: 6.3, y: 7.1 }, view);
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          for (const [dx, dy] of [[0.5, 0.5], [0.02, 0.02], [0.98, 0.98], [0.02, 0.98]]) {
+            const screen = toScreen({ x: x + dx, y: y + dy }, camera, view);
+            expect(toCell(toWorld(screen, camera, view))).toEqual({ x, y });
+          }
+        }
+      }
+    }
+  });
+});
+
+describe("zoomAt", () => {
+  it("applies exactly the factor given, with no limits of its own", () => {
+    const camera = at(1, door, laptop);
+    const cursor = { x: 10, y: 20 };
+    expect(zoomAt(camera, cursor, 100, laptop).zoom).toBe(camera.zoom * 100);
+    expect(zoomAt(camera, cursor, 0.01, laptop).zoom).toBe(camera.zoom * 0.01);
+  });
+});
+
+describe("zoomWithin", () => {
+  it("keeps the point under the cursor within 1 CSS px", () => {
+    let camera = at(1.5, { x: 7, y: 8 }, laptop);
+    const cursor = toScreen(door, camera, laptop);
+    for (const factor of [1.16, 1.16, 1.16, 0.86, 1.3, 0.9]) {
+      camera = zoomWithin(camera, cursor, factor, street, laptop);
+      const moved = toScreen(door, camera, laptop);
+      expect(Math.hypot(moved.x - cursor.x, moved.y - cursor.y)).toBeLessThan(1);
+    }
+    expect(camera.zoom).not.toBe(at(1.5, door, laptop).zoom);
+  });
+
+  const corner = { x: 12, y: 700 };
+
+  it("does not move the view when zooming out at fit", () => {
+    const camera = fit(street, laptop);
+    let held = camera;
+    for (let i = 0; i < 20; i++) {
+      held = zoomWithin(held, corner, 0.86, street, laptop);
+    }
+    expect(held).toEqual(camera);
+  });
+
+  it("does not move the view when zooming in at 3× fit", () => {
+    let camera = at(1, door, laptop);
+    for (let i = 0; i < 20; i++) {
+      camera = zoomWithin(camera, { x: 700, y: 400 }, 1.16, street, laptop);
+    }
+    expect(camera.zoom).toBeCloseTo(fit(street, laptop).zoom * 3, 9);
+    let held = camera;
+    for (let i = 0; i < 20; i++) {
+      held = zoomWithin(held, corner, 1.16, street, laptop);
+    }
+    expect(held.zoom).toBeCloseTo(camera.zoom, 9);
+    expectNear(held.centerPx, camera.centerPx);
+  });
+
+  it("stops exactly at a limit from just short of it, anchored", () => {
+    const camera = at(2.9, door, laptop);
+    const cursor = { x: 700, y: 380 };
+    const before = toWorld(cursor, camera, laptop);
+    const after = zoomWithin(camera, cursor, 2, street, laptop);
+    expect(after.zoom).toBeCloseTo(fit(street, laptop).zoom * 3, 9);
+    expectNear(toScreen(before, after, laptop), cursor);
+  });
+});
+
+describe("panBy", () => {
+  it("makes the scene follow the drag", () => {
+    const camera = at(2, door, laptop);
+    const before = toScreen(door, camera, laptop);
+    const after = toScreen(door, panBy(camera, { x: 30, y: -12 }), laptop);
+    expectNear(after, { x: before.x + 30, y: before.y - 12 });
+  });
+});
+
+describe("clampCamera", () => {
+  it("leaves a camera inside the limits untouched", () => {
+    const camera = at(2, { x: 3.1, y: 9.7 }, laptop);
+    expect(clampCamera(camera, street, laptop)).toEqual(camera);
+  });
+
+  it.each([
+    { x: 1e6, y: 0 },
+    { x: -1e6, y: 0 },
+    { x: 0, y: 1e6 },
+    { x: 0, y: -1e6 },
+  ])("keeps the view middle over the ground after a drag of %o", (delta) => {
+    const camera = at(3, door, laptop);
+    const clamped = clampCamera(panBy(camera, delta), street, laptop);
+    const focus = unproject(clamped.centerPx);
+    expect(focus.x).toBeGreaterThanOrEqual(-1e-9);
+    expect(focus.x).toBeLessThanOrEqual(width + 1e-9);
+    expect(focus.y).toBeGreaterThanOrEqual(-1e-9);
+    expect(focus.y).toBeLessThanOrEqual(height + 1e-9);
+    expect(clamped.zoom).toBe(camera.zoom);
+  });
+
+  it.each(groundCorners)("can center the ground corner %o", (corner) => {
+    const camera = at(3, corner, laptop);
+    expectNear(clampCamera(camera, street, laptop).centerPx, camera.centerPx);
+  });
+
+  it("holds zoom between fit and 3× fit", () => {
+    const base = fit(street, laptop).zoom;
+    expect(clampCamera(at(0.2, door, laptop), street, laptop).zoom).toBe(base);
+    expect(clampCamera(at(9, door, laptop), street, laptop).zoom).toBe(base * 3);
+  });
+
+  it("keeps the focus across a resize and applies the new limits", () => {
+    const camera = at(1, door, laptop);
+    // A bigger view has a bigger fit zoom, so the old zoom is now too far out.
+    const grown = clampCamera(camera, street, desktop);
+    expect(grown.centerPx).toEqual(camera.centerPx);
+    expect(grown.zoom).toBe(fit(street, desktop).zoom);
+    // A smaller view allows the old zoom as it is.
+    expect(clampCamera(grown, street, laptop)).toEqual(grown);
+  });
+});
