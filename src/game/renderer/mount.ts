@@ -1,7 +1,9 @@
-import type { Application, Graphics } from "pixi.js";
+import type { Application, Container } from "pixi.js";
+import { street } from "../content/scenes";
+import type { Size } from "../types";
+import { project } from "./projection";
 
 const PINE = 0x163c34;
-const BRASS = 0xe9b95c;
 const MAX_RESOLUTION = 2;
 
 /**
@@ -23,13 +25,18 @@ export function mountGame(
   };
 
   const start = async () => {
-    const pixi = await import("pixi.js");
+    // Both load on demand so Pixi stays out of server rendering.
+    const [pixi, { drawStreet }] = await Promise.all([
+      import("pixi.js"),
+      import("./street"),
+    ]);
     if (disposed) return;
 
     const app = new pixi.Application();
     await app.init({
       resizeTo: host,
       autoDensity: true,
+      antialias: true,
       resolution: Math.min(window.devicePixelRatio || 1, MAX_RESOLUTION),
       background: PINE,
     });
@@ -43,9 +50,10 @@ export function mountGame(
     // Unmounted while init was pending: an Application is only safe to destroy now.
     if (disposed) return release();
 
-    const marker = drawCenterMarker(new pixi.Graphics());
-    app.stage.addChild(marker);
-    keepCentered(app, marker);
+    // The world container. Screen-space overlays would be its siblings.
+    const world = drawStreet(street);
+    app.stage.addChild(world);
+    keepCentered(app, world, street.size);
 
     app.canvas.style.display = "block";
     host.appendChild(app.canvas);
@@ -67,20 +75,14 @@ export function mountGame(
   };
 }
 
-/** Temporary sizing check. S1-003 replaces it with the street. */
-function drawCenterMarker(marker: Graphics): Graphics {
-  return marker
-    .circle(0, 0, 14)
-    .moveTo(-24, 0)
-    .lineTo(24, 0)
-    .moveTo(0, -24)
-    .lineTo(0, 24)
-    .stroke({ width: 2, color: BRASS });
-}
-
-function keepCentered(app: Application, marker: Graphics): void {
+/** Centers the block at zoom 1. S1-004 replaces this with the camera. */
+function keepCentered(app: Application, world: Container, size: Size): void {
+  const middle = project({ x: size.width / 2, y: size.height / 2 });
   const place = () =>
-    marker.position.set(app.screen.width / 2, app.screen.height / 2);
+    world.position.set(
+      Math.round(app.screen.width / 2 - middle.x),
+      Math.round(app.screen.height / 2 - middle.y),
+    );
   app.renderer.on("resize", place);
   place();
 }

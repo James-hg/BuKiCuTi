@@ -1,0 +1,19 @@
+/**
+ * Shared domain shapes. Point values are world tiles unless a name says pixels.
+ * Coordinates grow east (x) and south (y). No Pixi types belong here.
+ */
+export type Point = Readonly<{ x: number; y: number }>;
+/** Integer tile indices. A cell (x,y) covers [x,x+1) × [y,y+1). */
+export type Cell = Point;
+export type Size = Readonly<{ width: number; height: number }>;
+
+export type SceneId = "street" | "shop";
+export type ObjectId = "entry" | "exit" | "fridge";
+export type Site = { id: ObjectId; cell: Cell; approach: Cell; label: string };
+export type Scene = {
+  id: SceneId;
+  size: Size;
+  spawn: Cell;
+  blocked: readonly Cell[];
+  sites: readonly Site[];
+};

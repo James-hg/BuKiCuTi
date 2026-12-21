@@ -18,6 +18,6 @@ Open <http://localhost:3000/>. Stop the dev server before `npm run build`.
 | `npm run build` | Production build. Stop `npm run dev` first |
 | `npm run lint` | ESLint |
 | `npm run typecheck` | Generates Next route types, then `tsc --noEmit` |
-| `npm run test` | Vitest. Passes with no test files until S1-003 adds them |
+| `npm run test` | Vitest unit tests for game logic and draw order |
 
 `next.config.ts` turns off the Next.js agent-rules and upgrade-reminder options so `next dev` never rewrites [AGENTS.md](AGENTS.md).
