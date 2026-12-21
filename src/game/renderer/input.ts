@@ -6,6 +6,13 @@ const DRAG_THRESHOLD_PX = 5;
 const LINE_PX = 16;
 /** Zoom exponent per wheel px: a 100 px notch zooms about 16%. */
 const ZOOM_PER_PX = 0.0015;
+/**
+ * Exponent per px when `ctrlKey` is set, as for a trackpad pinch: its deltas
+ * add up to -100 × ln(finger spread), so this zooms by the spread itself.
+ */
+const PINCH_PER_PX = 0.01;
+/** Ctrl + mouse wheel sets `ctrlKey` too, so one event zooms at most a notch. */
+const MAX_PINCH_STEP = 100 * ZOOM_PER_PX;
 /** Far beyond a real wheel step. Only keeps the zoom factor finite and positive. */
 const MAX_WHEEL_PX = 10_000;
 
@@ -117,7 +124,13 @@ export function bindInput(
       Math.min(MAX_WHEEL_PX, event.deltaY * unit),
     );
     if (!deltaPx) return;
-    onZoom(toCanvas(event, rect), Math.exp(-deltaPx * ZOOM_PER_PX));
+    const exponent = event.ctrlKey
+      ? Math.max(
+          -MAX_PINCH_STEP,
+          Math.min(MAX_PINCH_STEP, -deltaPx * PINCH_PER_PX),
+        )
+      : -deltaPx * ZOOM_PER_PX;
+    onZoom(toCanvas(event, rect), Math.exp(exponent));
   };
 
   canvas.addEventListener("pointerdown", onPointerDown, { signal });

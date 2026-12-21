@@ -66,8 +66,14 @@ function setup() {
     pointer("pointermove", x, y, fields);
   const up = (x: number, y: number, fields?: object) =>
     pointer("pointerup", x, y, fields);
-  const wheel = (deltaY: number, deltaMode = 0) =>
-    send(canvas, "wheel", { deltaY, deltaMode, clientX: 70, clientY: 65 });
+  const wheel = (deltaY: number, deltaMode = 0, fields: object = {}) =>
+    send(canvas, "wheel", {
+      deltaY,
+      deltaMode,
+      clientX: 70,
+      clientY: 65,
+      ...fields,
+    });
   const pans = () => onPan.mock.calls.map(([delta]) => delta);
   const factor = () => onZoom.mock.lastCall?.[1] as number;
 
@@ -297,6 +303,39 @@ describe("wheel", () => {
       expect.any(Function),
       expect.objectContaining({ passive: false }),
     );
+  });
+});
+
+/** Browsers report a trackpad pinch as a wheel event with `ctrlKey` set. */
+describe("pinch", () => {
+  const ctrl = { ctrlKey: true };
+
+  it.each([2, 0.5])("zooms by the finger spread of %f×", (scale) => {
+    const { wheel, onZoom } = setup();
+    // Chrome splits a pinch into events whose deltas add up to -100 ln(scale).
+    for (let i = 0; i < 17; i++) wheel((-100 * Math.log(scale)) / 17, 0, ctrl);
+    const zoomed = onZoom.mock.calls.reduce((total, [, f]) => total * f, 1);
+    expect(zoomed).toBeCloseTo(scale, 9);
+  });
+
+  it("caps a step at one wheel notch, so Ctrl + wheel does not jump", () => {
+    const { wheel, factor } = setup();
+    const factorOf = (deltaY: number, deltaMode: number, fields?: object) => {
+      wheel(deltaY, deltaMode, fields);
+      return factor();
+    };
+    for (const notch of [-100, 100]) {
+      expect(factorOf(notch, 0, ctrl)).toBe(factorOf(notch, 0));
+    }
+    // Firefox reports a notch as 3 lines. It is held to the same cap.
+    expect(factorOf(-3, 1, ctrl)).toBe(factorOf(-100, 0));
+  });
+
+  it("leaves a plain wheel as it was and stops the page zooming", () => {
+    const { wheel, factor } = setup();
+    wheel(-4);
+    expect(factor()).toBeCloseTo(Math.exp(4 * 0.0015), 12);
+    expect(wheel(-4, 0, ctrl).defaultPrevented).toBe(true);
   });
 });
 
