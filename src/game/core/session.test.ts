@@ -8,6 +8,14 @@ import { createSession, type Session } from "./session";
 const walk = (session: Session, x: number, y: number) =>
   session.dispatch({ type: "walk", goal: { x, y } });
 
+const unreachable: [string, number, number][] = [
+  ["water", 8, 0],
+  ["the restaurant", 7, 4],
+  ["the door", 8, 6],
+  ["a cell outside the scene", 16, 5],
+  ["a fractional cell", 8.5, 7],
+];
+
 /** Ticks `frames` frames at `fps`, returning the position after each one. */
 function play(session: Session, frames: number, fps = 60): Point[] {
   return Array.from({ length: frames }, () => {
@@ -55,7 +63,7 @@ describe.each([30, 60])("walking at %i FPS", (fps) => {
 describe("a walk command", () => {
   it("follows open pavement round the restaurant", () => {
     const session = createSession();
-    walk(session, 8, 2);
+    expect(walk(session, 8, 2)).toBe(true);
     // Three steps north, then eleven round the east side: under five seconds.
     const passed = play(session, 5 * 60);
 
@@ -63,34 +71,28 @@ describe("a walk command", () => {
     expect(session.actor).toEqual({ position: { x: 8.5, y: 2.5 }, route: [] });
   });
 
-  it.each([
-    ["the cell already occupied", 8, 10],
-    ["water", 8, 0],
-    ["the restaurant", 7, 4],
-    ["the door", 8, 6],
-    ["a cell outside the scene", 16, 5],
-    ["a fractional cell", 8.5, 7],
-  ])("does not move anyone for %s", (_, x, y) => {
+  it("gives a resting actor a route without moving them", () => {
+    const session = createSession();
+    const { position } = session.actor;
+    expect(walk(session, 8, 7)).toBe(true);
+    expect(session.actor.position).toEqual(position);
+    expect(session.actor.route).toHaveLength(3);
+  });
+
+  it("accepts the cell already occupied and keeps the same actor", () => {
     const session = createSession();
     const start = session.actor;
-    walk(session, x, y);
-    expect(session.actor).toBe(start);
-    play(session, 30);
+    expect(walk(session, 8, 10)).toBe(true);
     expect(session.actor).toBe(start);
   });
 
-  it("is ignored until the current walk ends", () => {
+  it.each(unreachable)("rejects %s without moving anyone", (_, x, y) => {
     const session = createSession();
-    walk(session, 8, 7);
-    play(session, 20);
-    const midway = session.actor;
-
-    walk(session, 2, 10);
-    walk(session, 7, 4);
-    expect(session.actor).toBe(midway);
-
-    play(session, 40);
-    expect(session.actor).toEqual({ position: { x: 8.5, y: 7.5 }, route: [] });
+    const start = session.actor;
+    expect(walk(session, x, y)).toBe(false);
+    expect(session.actor).toBe(start);
+    play(session, 30);
+    expect(session.actor).toBe(start);
   });
 
   it("is taken again once at rest", () => {
@@ -100,6 +102,89 @@ describe("a walk command", () => {
     walk(session, 10, 7);
     play(session, 40);
     expect(session.actor).toEqual({ position: { x: 10.5, y: 7.5 }, route: [] });
+  });
+});
+
+describe("a new order mid-walk", () => {
+  /** Halfway through the step from (8,9) to (8,8), heading for (8,7). */
+  function midStep() {
+    const session = createSession();
+    walk(session, 8, 7);
+    play(session, 30);
+    expect(session.actor.position.y).toBeCloseTo(9);
+    return session;
+  }
+
+  it("finishes the current step before turning", () => {
+    const session = midStep();
+    const { position } = session.actor;
+    expect(walk(session, 10, 9)).toBe(true);
+
+    expect(session.actor.position).toBe(position);
+    expect(session.actor.route[0]).toEqual({ x: 8, y: 8 });
+    expect(session.actor.route.at(-1)).toEqual({ x: 10, y: 9 });
+  });
+
+  it("stops at once when exactly on a waypoint and told to stay", () => {
+    const session = createSession();
+    walk(session, 8, 7);
+    session.tick(1 / 3); // one tile exactly
+    expect(session.actor.position).toEqual({ x: 8.5, y: 9.5 });
+    expect(session.actor.route).toHaveLength(2);
+
+    expect(walk(session, 8, 9)).toBe(true);
+    expect(session.actor).toEqual({ position: { x: 8.5, y: 9.5 }, route: [] });
+    const stopped = session.actor;
+    play(session, 30);
+    expect(session.actor).toBe(stopped);
+  });
+
+  it.each(unreachable)("carries on after rejecting %s", (_, x, y) => {
+    const session = midStep();
+    const walking = session.actor;
+    expect(walk(session, x, y)).toBe(false);
+    expect(session.actor).toBe(walking);
+
+    play(session, 30);
+    expect(session.actor).toEqual({ position: { x: 8.5, y: 7.5 }, route: [] });
+  });
+});
+
+describe.each([30, 60])("changing course at %i FPS", (fps) => {
+  /** Frames that broke pace, left open ground or cut across a corner. */
+  function faults(path: Point[]): Point[] {
+    const onCenterLine = (value: number) => Math.abs((value % 1) - 0.5) < 1e-6;
+    return path.slice(1).filter((at, i) => {
+      const step = Math.hypot(at.x - path[i].x, at.y - path[i].y);
+      return (
+        step > 3 / fps + 1e-6 ||
+        !isWalkable(street, toCell(at)) ||
+        !(onCenterLine(at.x) || onCenterLine(at.y))
+      );
+    });
+  }
+
+  it("turns for the new goal without a jump or a cut corner", () => {
+    const session = createSession();
+    walk(session, 8, 2);
+    const before = [session.actor.position, ...play(session, 2 * fps, fps)];
+    walk(session, 2, 9);
+    const after = [session.actor.position, ...play(session, 8 * fps, fps)];
+
+    expect(faults([...before, ...after])).toEqual([]);
+    expect(session.actor).toEqual({ position: { x: 2.5, y: 9.5 }, route: [] });
+  });
+
+  it("is not slowed by clicking the same goal on every frame", () => {
+    const session = createSession();
+    walk(session, 8, 7);
+    for (let frame = 0; frame < fps; frame++) {
+      expect(session.actor.route.length).toBeGreaterThan(0);
+      walk(session, 8, 7);
+      expect(session.actor.route.length).toBeLessThanOrEqual(3);
+      session.tick(1 / fps);
+    }
+    expect(session.actor).toEqual({ position: { x: 8.5, y: 7.5 }, route: [] });
   });
 });
 

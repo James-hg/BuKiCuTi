@@ -1,6 +1,6 @@
 import type { Application, Container } from "pixi.js";
 import { createSession, type Session } from "../core/session";
-import type { Actor, Cell, Scene } from "../types";
+import type { Actor, Point, Scene } from "../types";
 import { toCell } from "../world/grid";
 import {
   clampCamera,
@@ -12,6 +12,7 @@ import {
   type Camera,
 } from "./camera";
 import { bindInput } from "./input";
+import { project } from "./projection";
 
 const PINE = 0x163c34;
 const MAX_RESOLUTION = 2;
@@ -39,10 +40,11 @@ export function mountGame(
 
   const start = async () => {
     // All load on demand so Pixi stays out of server rendering.
-    const [pixi, streetArt, actorArt] = await Promise.all([
+    const [pixi, streetArt, actorArt, { createRejectCue }] = await Promise.all([
       import("pixi.js"),
       import("./street"),
       import("./actor"),
+      import("./cue"),
     ]);
     if (disposed) return;
 
@@ -73,11 +75,17 @@ export function mountGame(
     const world = streetArt.drawStreet(session.scene);
     const shopkeeper = actorArt.drawActor();
     streetArt.addToStreet(world, shopkeeper);
+    // Added after the terrain and props, so it draws over them and pans along.
+    const cue = createRejectCue();
+    world.addChild(cue.art);
     app.stage.addChild(world);
-    detachCamera = attachCamera(app, world, session.scene, (goal) =>
-      session.dispatch({ type: "walk", goal }),
-    );
-    stopSession = runSession(app, session, ({ position }) => {
+    detachCamera = attachCamera(app, world, session.scene, (point) => {
+      if (!session.dispatch({ type: "walk", goal: toCell(point) })) {
+        // The clicked spot, not the cell: a roof click picks ground behind it.
+        cue.show(project(point), world.scale.x);
+      }
+    });
+    stopSession = runSession(app, session, cue.tick, ({ position }) => {
       actorArt.placeActor(shopkeeper, position);
       streetArt.revealBehindRestaurant(world, shopkeeper, actorArt.ACTOR_BODY);
     });
@@ -103,19 +111,23 @@ export function mountGame(
 }
 
 /**
- * Runs `session` on Pixi's ticker, its only clock, and reports each change of
- * the actor. A hidden page stops time. Returns the disposer.
+ * Runs `session` on Pixi's ticker, its only clock. `onFrame` gets every frame's
+ * seconds and `onActor` each change of the actor. A hidden page stops time.
+ * Returns the disposer.
  */
 function runSession(
   app: Application,
   session: Session,
+  onFrame: (seconds: number) => void,
   onActor: (actor: Readonly<Actor>) => void,
 ): () => void {
   let shown = session.actor;
   onActor(shown);
 
   const step = () => {
-    session.tick(app.ticker.deltaMS / 1000);
+    const seconds = app.ticker.deltaMS / 1000;
+    session.tick(seconds);
+    onFrame(seconds);
     if (session.actor === shown) return;
     shown = session.actor;
     onActor(shown);
@@ -145,7 +157,7 @@ function attachCamera(
   app: Application,
   world: Container,
   scene: Scene,
-  onCell: (cell: Cell) => void,
+  onPoint: (world: Point) => void,
 ): () => void {
   let camera = fit(scene, app.screen);
 
@@ -171,7 +183,7 @@ function attachCamera(
 
   const unbindInput = bindInput(
     app.canvas,
-    (px) => onCell(toCell(toWorld(px, camera, app.screen))),
+    (px) => onPoint(toWorld(px, camera, app.screen)),
     (delta) => show(clampCamera(panBy(camera, delta), scene, app.screen)),
     (px, factor) =>
       show(zoomWithin(camera, px, factor, scene, app.screen)),
