@@ -1,0 +1,15 @@
+{
+  "scale": 2,
+  "baseTint": "#9ea8bd",
+  "sprites": {
+    "ground": { "crop": [-624, -24, 1400, 728], "layers": ["base", "sun"] },
+    "restaurant": { "crop": [-144, 64, 576, 384], "layers": ["base", "sun", "glow"] },
+    "cedar-north": { "crop": [-283, -70, 120, 172], "layers": ["base", "sun"] },
+    "cedar-middle": { "crop": [-401, -38, 120, 196], "layers": ["base", "sun"] },
+    "cedar-south": { "crop": [-512, 38, 120, 176], "layers": ["base", "sun"] },
+    "ferry": { "crop": [424, 176, 216, 196], "layers": ["base", "sun"] },
+    "pier": { "crop": [552, 236, 160, 184], "layers": ["base", "sun", "glow"] },
+    "actor": { "crop": [-40, -72, 80, 88], "layers": ["base", "sun"] },
+    "shadow": { "crop": [-40, -72, 160, 104], "layers": ["shadow"] }
+  }
+}

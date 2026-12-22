@@ -1,14 +1,29 @@
-import type { Container, Graphics } from "pixi.js";
+import type { Container, Sprite } from "pixi.js";
 import { describe, expect, it } from "vitest";
+import table from "../../../public/art/sprites.json";
 import { street } from "../content/scenes";
 import { cellCenter } from "../world/grid";
 import type { Cell, Point } from "../types";
+import { loadFakeArt } from "./art.fake";
+import { raised } from "./ink";
 import { project } from "./projection";
+import type { RestaurantStrip } from "./restaurant";
 import { drawStreet } from "./street";
 
+loadFakeArt();
 const art = drawStreet(street);
 const layer = (label: string) => art.getChildByLabel(label) as Container;
-const props = layer("props").children as Graphics[];
+const props = layer("props").children as Container[];
+const strips = () =>
+  props.filter((prop) => prop.label.startsWith("building-")) as RestaurantStrip[];
+const strip = (k: number) => strips().find((s) => s.label === `building-${k}`)!;
+
+/** A strip knows its outline. Other props are measured by their pictures. */
+function covers(prop: Container, { x, y }: Point): boolean {
+  return "containsPoint" in prop
+    ? (prop as RestaurantStrip).containsPoint({ x, y })
+    : prop.getLocalBounds().rectangle.contains(x, y);
+}
 
 const blocked = new Set(street.blocked.map(({ x, y }) => `${x},${y}`));
 const walkable: Cell[] = [];
@@ -39,12 +54,49 @@ describe("drawStreet", () => {
     expect(order).toEqual(expected);
   });
 
-  it("builds the restaurant on exactly its blocked cells", () => {
-    const cells = props
-      .filter((prop) => prop.label.startsWith("building-"))
-      .map((prop) => prop.label.replace("building-", "").replace("-", ","));
-    expect(cells).toHaveLength(24);
-    for (const cell of cells) expect(blocked.has(cell)).toBe(true);
+  it("cuts the restaurant into twelve strips that join without gaps", () => {
+    const pieces = strips()
+      .map((piece) => ({ k: Number(piece.label.replace("building-", "")), piece }))
+      .sort((a, b) => a.k - b.k);
+    expect(pieces.map(({ k }) => k)).toEqual([-3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    const [left, top, width, height] = table.sprites.restaurant.crop;
+    let edge = left;
+    for (const { k, piece } of pieces) {
+      for (const sprite of piece.children as Sprite[]) {
+        expect([sprite.x, sprite.y, sprite.width, sprite.height]).toEqual([k * 48, top, 48, height]);
+      }
+      expect(k * 48).toBe(edge);
+      edge += 48;
+    }
+    expect(edge).toBe(left + width);
+  });
+
+  it("sorts each strip at the depth of the wall it shows", () => {
+    const depths = [-3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8].map((k) => strip(k).zIndex / 24);
+    expect(depths).toEqual([12, 12, 13, 14, 15, 16, 17, 17, 16, 15, 14, 14]);
+    // The door's strip shows the wall of the door's own cell.
+    expect(strip(1).zIndex).toBe(project(cellCenter(street.sites[0].cell)).y);
+  });
+
+  it("hits a strip only inside both the building's outline and the strip", () => {
+    // On the roof at x 120, which only strip 2 (96 to 144) may claim.
+    const roof = raised(7.5, 5, 105);
+    const claiming = strips().filter((piece) => piece.containsPoint(roof));
+    expect(claiming.map((piece) => piece.label)).toEqual(["building-2"]);
+  });
+
+  it("misses the empty corners of its rectangle", () => {
+    // Above the west end of the roof, and below the door.
+    expect(strip(-2).containsPoint({ x: -90, y: 100 })).toBe(false);
+    expect(strip(0).containsPoint({ x: 10, y: 420 })).toBe(false);
+    expect(strip(0).containsPoint({ x: 10, y: 200 })).toBe(true);
+    // Its blocked cells are under the outline.
+    for (const cell of blocked) {
+      const [x, y] = cell.split(",").map(Number);
+      if (y < 3 || y > 6 || x < 5 || x > 10) continue;
+      const at = project(cellCenter({ x, y }));
+      expect(strips().some((piece) => piece.containsPoint(at))).toBe(true);
+    }
   });
 
   it("draws every prop on the correct side of a character on any open cell", () => {
@@ -56,7 +108,7 @@ describe("drawStreet", () => {
       // Past the restaurant's east or south wall means nearer the camera.
       const inFrontOfBuilding = cell.x > 10 || cell.y > 6;
       for (const prop of props) {
-        if (!body(feet).some((point) => prop.containsPoint(point))) continue;
+        if (!body(feet).some((point) => covers(prop, point))) continue;
         const behindActor =
           !prop.label.startsWith("building-") || inFrontOfBuilding;
         if (behindActor) coveredBy++;

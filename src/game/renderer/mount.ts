@@ -78,6 +78,11 @@ export function mountGame(
     // Unmounted while init was pending: an Application is only safe to destroy now.
     if (disposed) return release();
 
+    const { loadArt } = await import("./art");
+    await loadArt();
+    // Disposed while the sprites loaded: release() has already run.
+    if (disposed) return;
+
     const session = createSession();
     // The world container. Screen-space overlays would be its siblings.
     const world = streetArt.drawStreet(session.scene);

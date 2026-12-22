@@ -1,12 +1,23 @@
-import type { Container, Graphics } from "pixi.js";
+import type { Container, Sprite } from "pixi.js";
 import { describe, expect, it } from "vitest";
+import figure from "../../../public/art/figure.json";
 import { street } from "../content/scenes";
 import { cellCenter } from "../world/grid";
 import { isWalkable } from "../world/path";
 import type { Cell, Point } from "../types";
 import { ACTOR_BODY, drawActor, placeActor } from "./actor";
+import { loadFakeArt } from "./art.fake";
 import { project } from "./projection";
+import type { RestaurantStrip } from "./restaurant";
 import { addToStreet, drawStreet, revealBehindRestaurant } from "./street";
+
+loadFakeArt();
+
+/**
+ * The painted figure, which the art tool writes out: one character per px of
+ * the actor sprite's crop, starting 40 left of the feet and 72 above them.
+ */
+const painted = (x: number, y: number) => figure[y + 72]?.[x + 40] === "#";
 
 /** A street with the shopkeeper standing on it. */
 function scene() {
@@ -18,8 +29,7 @@ function scene() {
   return {
     actor,
     props,
-    others: () =>
-      (props.children as Graphics[]).filter((prop) => prop !== actor),
+    others: () => props.children.filter((prop) => prop !== actor),
     stand(position: Point) {
       placeActor(actor, position);
       revealBehindRestaurant(art, actor, ACTOR_BODY);
@@ -39,19 +49,32 @@ for (let x = 0; x < street.size.width; x++) {
 
 describe("drawActor", () => {
   it("is anchored at its feet", () => {
-    const { minX, maxX, minY, maxY } = drawActor().getLocalBounds();
-    // Feet and ground shadow at the origin, the figure standing above them.
-    expect(maxY).toBeGreaterThan(0);
-    expect(maxY).toBeLessThanOrEqual(8);
-    expect(minY).toBeGreaterThanOrEqual(-62);
-    expect(minY).toBeLessThan(-50);
-    expect(minX).toBeGreaterThanOrEqual(-16);
-    expect(maxX).toBeLessThanOrEqual(19);
+    const pixels = figure.flatMap((row, y) =>
+      [...row].flatMap((mark, x) => (mark === "#" ? [{ x: x - 40, y: y - 72 }] : [])),
+    );
+    const xs = pixels.map((pixel) => pixel.x);
+    const ys = pixels.map((pixel) => pixel.y);
+    // Feet around the origin, the figure standing above them, under 62 px.
+    const feet = Math.max(...ys) + 1;
+    const head = Math.min(...ys);
+    expect(feet).toBeGreaterThan(0);
+    expect(feet).toBeLessThanOrEqual(8);
+    expect(head).toBeGreaterThanOrEqual(-62);
+    expect(head).toBeLessThan(-50);
+    expect(Math.min(...xs)).toBeGreaterThanOrEqual(-16);
+    expect(Math.max(...xs) + 1).toBeLessThanOrEqual(19);
+  });
+
+  it("paints the figure over its shadow, both from the feet", () => {
+    const [shadow, body] = drawActor().children as Container[];
+    expect([shadow.label, body.label]).toEqual(["shadow", "actor"]);
+    for (const sprite of [...shadow.children, ...body.children] as Sprite[]) {
+      expect([sprite.x, sprite.y, sprite.scale.x]).toEqual([-40, -72, 0.5]);
+    }
   });
 
   it("has body points that all lie on the figure", () => {
-    const art = drawActor();
-    for (const point of ACTOR_BODY) expect(art.containsPoint(point)).toBe(true);
+    for (const { x, y } of ACTOR_BODY) expect(painted(x, y)).toBe(true);
   });
 });
 
@@ -109,7 +132,7 @@ describe("the shopkeeper on the street", () => {
           isBuilding(prop) &&
           prop.zIndex > actor.zIndex &&
           ACTOR_BODY.some((point) =>
-            prop.containsPoint({
+            (prop as RestaurantStrip).containsPoint({
               x: actor.x + point.x,
               y: actor.y + point.y,
             }),
