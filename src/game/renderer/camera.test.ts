@@ -235,14 +235,28 @@ describe("fit in the shop", () => {
     { x: 0, y: shop.size.height },
   ];
 
+  const full: Size = { width: 1920, height: 1080 };
+
   it.each([
-    [laptop, 656 / 522],
-    [desktop, 1376 / 864],
-  ])("centers the room and its walls at %o", (view, zoom) => {
+    [laptop, 656 / 544],
+    [desktop, 836 / 544],
+    [full, 1016 / 544],
+  ])("centers the room, its walls and its slab at %o", (view, zoom) => {
     const camera = fit(shop, view);
-    expect(camera.centerPx).toEqual({ x: 48, y: 171 });
+    expect(camera.centerPx).toEqual({ x: 48, y: 182 });
     expect(camera.zoom).toBeCloseTo(zoom, 9);
   });
+
+  it.each([laptop, desktop, full])(
+    "keeps the tip of the floor slab inside the margin at %o",
+    (view) => {
+      const camera = fit(shop, view);
+      // The slab runs 0.15 tiles past the floor and 12 px below it.
+      const tip = { x: shop.size.width + 0.15, y: shop.size.height + 0.15 };
+      const bottom = toScreen(tip, camera, view).y + 12 * camera.zoom;
+      expect(bottom).toBeLessThanOrEqual(view.height - 32 + 1e-6);
+    },
+  );
 
   it.each([laptop, desktop, narrow, { width: 1600, height: 500 }])(
     "keeps the wall top and every corner inside the margin at %o",

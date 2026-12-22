@@ -1,6 +1,5 @@
 import { Container, Graphics, Polygon } from "pixi.js";
 import type { Cell, Point } from "../types";
-import { cellCenter } from "../world/grid";
 import { BRASS, INK, PAPER, raised } from "./ink";
 import { project } from "./projection";
 import { DOOR_FRAME } from "./restaurant";
@@ -11,10 +10,23 @@ export const FLASH_SECONDS = 0.4;
 const TOLERANCE = 1e-9;
 const FLASH_STRENGTH = 0.8;
 
+/**
+ * A painted door on its cell: from and to along it in tiles, height in px, and
+ * how far south the painted face stands, its south edge unless given.
+ */
+export type DoorFrame = Readonly<{
+  from: number;
+  to: number;
+  height: number;
+  front?: number;
+}>;
+
 /** The door frame's corners in projected px, from the step up and round. */
-export function doorOutline(door: Cell): Point[] {
-  const { from, to, height } = DOOR_FRAME;
-  const wall = door.y + 1;
+export function doorOutline(
+  door: Cell,
+  { from, to, height, front = 1 }: DoorFrame = DOOR_FRAME,
+): Point[] {
+  const wall = door.y + front;
   return [
     raised(door.x + from, wall),
     raised(door.x + to, wall),
@@ -25,13 +37,19 @@ export function doorOutline(door: Cell): Point[] {
 
 const flat = (points: readonly Point[]) => points.flatMap(({ x, y }) => [x, y]);
 
+/** The middle of the painted door, in projected px. */
+export function doorMiddle(door: Cell, frame?: DoorFrame): Point {
+  const [start, , end] = doorOutline(door, frame);
+  return { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
+}
+
 /** Whether a tap at `px`, in projected px, landed on the painted door. */
-export function isDoorHit(door: Cell, px: Point): boolean {
-  return new Polygon(flat(doorOutline(door))).contains(px.x, px.y);
+export function isDoorHit(door: Cell, px: Point, frame?: DoorFrame): boolean {
+  return new Polygon(flat(doorOutline(door, frame))).contains(px.x, px.y);
 }
 
 export type DoorGlow = Readonly<{
-  /** Goes among the street's depth-sorted props. */
+  /** Goes among the scene's depth-sorted props. */
   art: Container;
   /** A steady brass outline while the door can be used. */
   setReady(ready: boolean): void;
@@ -40,8 +58,11 @@ export type DoorGlow = Readonly<{
   tick(seconds: number): void;
 }>;
 
-export function createDoorGlow(door: Cell): DoorGlow {
-  const shape = flat(doorOutline(door));
+export function createDoorGlow(
+  door: Cell,
+  frame: DoorFrame = DOOR_FRAME,
+): DoorGlow {
+  const shape = flat(doorOutline(door, frame));
   // Brass between two ink edges, so it stands out from both brick and stone.
   const outline = new Graphics({ label: "outline", visible: false })
     .poly(shape)
@@ -54,8 +75,10 @@ export function createDoorGlow(door: Cell): DoorGlow {
 
   const art = new Container({ label: "door-glow" });
   art.addChild(fill, outline);
-  // Just in front of the door's own wall piece, behind anyone on the mat.
-  art.zIndex = project(cellCenter(door)).y + 1;
+  // Just in front of the door's own art. A door in a wall sorts with its wall
+  // piece, at the cell's middle. One standing on its own sorts where it is painted.
+  const { from, to, front = 0.5 } = frame;
+  art.zIndex = project({ x: door.x + (from + to) / 2, y: door.y + front }).y + 1;
   let remaining = 0;
 
   return {
