@@ -2,7 +2,7 @@
  * The game's painted sprites. tools/art renders them into public/art; the
  * table both sides read says where each sits and which light layers it has.
  */
-import { Assets, Container, Rectangle, Sprite, Texture, type BLEND_MODES } from "pixi.js";
+import { Assets, Container, Rectangle, Sprite, Texture, type Application, type BLEND_MODES } from "pixi.js";
 import table from "../../../public/art/sprites.json";
 
 export type ArtName = keyof typeof table.sprites;
@@ -62,4 +62,28 @@ export function lit(name: ArtName, cut?: { x: number; width: number }): Containe
     art.addChild(sprite);
   }
   return art;
+}
+
+/** Sun and glow add alpha too, so they need an opaque layer behind the scene. */
+export function addBackdrop(app: Application): void {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 256;
+  const context = canvas.getContext("2d")!;
+  const sky = context.createRadialGradient(128, 128, 0, 128, 128, 181);
+  sky.addColorStop(0, "#f2d4a6");
+  sky.addColorStop(0.6, "#d8b88f");
+  sky.addColorStop(1, "#a58b6e");
+  context.fillStyle = sky;
+  context.fillRect(0, 0, 256, 256);
+
+  const texture = Texture.from(canvas, true);
+  const backdrop = new Sprite({ texture, label: "backdrop" });
+  const resize = () => backdrop.setSize(app.screen.width, app.screen.height);
+  resize();
+  app.stage.addChildAt(backdrop, 0);
+  app.renderer.on("resize", resize);
+  backdrop.once("destroyed", () => {
+    app.renderer.off("resize", resize);
+    texture.destroy(true);
+  });
 }

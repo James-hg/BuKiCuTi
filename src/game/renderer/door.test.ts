@@ -285,6 +285,8 @@ describe("the fridge", () => {
     const { left, top, right, bottom } = FRIDGE_VIEW;
     const feet = project({ x: x + 0.5, y: y + 1.5 });
     for (const px of [
+      { x: 270.5, y: 180 }, // Outer edge of the swung west door.
+      raised(x + 0.95, y - 0.3), // Back corner, at floor level.
       ...doorOutline(fridge.cell, FRIDGE_FRAME),
       raised(x + 0.95, y - 0.3, 80),
       raised(x + 0.05, y - 0.3, 80),

@@ -83,18 +83,21 @@ describe("fit", () => {
 
       expect(left).toBeGreaterThanOrEqual(32 - 1e-6);
       expect(top).toBeGreaterThanOrEqual(32 - 1e-6);
-      // Centered, and tight on at least one axis.
-      expect(view.width - right).toBeCloseTo(left, 6);
-      expect(view.height - bottom).toBeCloseTo(top, 6);
-      expect(Math.min(left, top)).toBeCloseTo(32, 6);
+      expect(view.width - right).toBeGreaterThanOrEqual(32 - 1e-6);
+      expect(view.height - bottom).toBeGreaterThanOrEqual(32 - 1e-6);
+      const tree = toScreen(unproject({ x: -223, y: -70 }), camera, view);
+      const curb = toScreen(unproject({ x: -624, y: 320 }), camera, view);
+      expect(tree.y).toBeGreaterThanOrEqual(32 - 1e-6);
+      expect(curb.x).toBeGreaterThanOrEqual(32 - 1e-6);
+      expect(Math.min(tree.y, curb.x)).toBeCloseTo(32, 6);
     },
   );
 
   it.each([
-    [laptop, 1216 / 1344],
-    [desktop, 1376 / 1344],
-  ])("leaves the street with no headroom at %o", (view, zoom) => {
-    expect(fit(street, view)).toEqual({ centerPx: { x: 96, y: 336 }, zoom });
+    [laptop, 656 / 774],
+    [desktop, 1376 / 1400],
+  ])("centers the entire painted street at %o", (view, zoom) => {
+    expect(fit(street, view)).toEqual({ centerPx: { x: 76, y: 317 }, zoom });
   });
 
   it("stays usable in a view smaller than its margins", () => {
@@ -242,9 +245,9 @@ describe("fit in the shop", () => {
   const full: Size = { width: 1920, height: 1080 };
 
   it.each([
-    [laptop, 656 / 544],
-    [desktop, 836 / 544],
-    [full, 1016 / 544],
+    [laptop, 656 / 556],
+    [desktop, 836 / 556],
+    [full, 1016 / 556],
   ])("centers the room, its walls and its slab at %o", (view, zoom) => {
     const camera = fit(shop, view);
     expect(camera.centerPx).toEqual({ x: 48, y: 182 });
