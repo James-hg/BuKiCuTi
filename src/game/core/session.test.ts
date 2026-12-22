@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { street } from "../content/scenes";
-import type { ObjectId, Point } from "../types";
+import { shop, street } from "../content/scenes";
+import type { ObjectId, Point, SceneId } from "../types";
 import { toCell } from "../world/grid";
 import { isWalkable } from "../world/path";
-import { createSession, type Session } from "./session";
+import { createSession, transitionTarget, type Session } from "./session";
 
 const walk = (session: Session, x: number, y: number) =>
   session.dispatch({ type: "walk", goal: { x, y } });
@@ -291,5 +291,124 @@ describe("an interact command", () => {
     play(session, 60);
     walk(session, 8, 10);
     expect(interact(session)).toBe(false);
+  });
+});
+
+describe("transitionTarget", () => {
+  it.each<[SceneId, ObjectId, SceneId | null]>([
+    ["street", "entry", "shop"],
+    ["street", "exit", null],
+    ["street", "fridge", null],
+    ["shop", "entry", null],
+    ["shop", "exit", "street"],
+    ["shop", "fridge", null],
+  ])("from the %s, using %s leads to %s", (scene, site, destination) => {
+    expect(transitionTarget(scene, site)).toBe(destination);
+  });
+});
+
+const arrive = (session: Session) => session.dispatch({ type: "arrive" });
+
+/** A game with the shopkeeper on the street's mat, having asked to go in. */
+function atTheDoor(): Session {
+  const session = createSession();
+  approach(session, "entry");
+  play(session, 60);
+  interact(session);
+  return session;
+}
+
+function inside(): Session {
+  const session = atTheDoor();
+  arrive(session);
+  return session;
+}
+
+describe("going through a door", () => {
+  it("has nowhere pending in a new game", () => {
+    expect(createSession().destination).toBeNull();
+  });
+
+  it("marks the destination and stays put until arrive", () => {
+    const session = atTheDoor();
+    expect(session.destination).toBe("shop");
+    expect(session.scene).toBe(street);
+    expect(session.actor.position).toEqual({ x: 8.5, y: 7.5 });
+  });
+
+  it.each([
+    ["a walk", (s: Session) => walk(s, 8, 10)],
+    ["an approach", (s: Session) => approach(s, "entry")],
+    ["a second interact", (s: Session) => interact(s)],
+  ])("refuses %s while pending", (_, order) => {
+    const session = atTheDoor();
+    const waiting = session.actor;
+    expect(order(session)).toBe(false);
+    play(session, 60);
+    expect(session.actor).toBe(waiting);
+    expect(session.destination).toBe("shop");
+  });
+
+  it("enters the shop at its spawn", () => {
+    const session = atTheDoor();
+    expect(arrive(session)).toBe(true);
+    expect(session.scene).toBe(shop);
+    expect(session.destination).toBeNull();
+    expect(session.actor).toEqual({ position: { x: 2.5, y: 6.5 }, route: [] });
+  });
+
+  it("returns to the street door's mat, not the street spawn", () => {
+    const session = inside();
+    expect(interact(session)).toBe(true);
+    expect(session.destination).toBe("street");
+    expect(session.scene).toBe(shop);
+    expect(arrive(session)).toBe(true);
+    expect(session.scene).toBe(street);
+    expect(session.actor).toEqual({ position: { x: 8.5, y: 7.5 }, route: [] });
+  });
+
+  it("goes in and out any number of times", () => {
+    const session = createSession();
+    approach(session, "entry");
+    play(session, 60);
+    const visited = Array.from({ length: 6 }, () => {
+      interact(session);
+      arrive(session);
+      return session.scene.id;
+    });
+    expect(visited).toEqual(["shop", "street", "shop", "street", "shop", "street"]);
+  });
+
+  it.each([
+    ["in a new game", createSession],
+    ["once already arrived", inside],
+  ])("has nothing to arrive at %s", (_, start) => {
+    const session = start();
+    const [scene, actor] = [session.scene, session.actor];
+    expect(arrive(session)).toBe(false);
+    expect([session.scene, session.actor]).toEqual([scene, actor]);
+  });
+});
+
+describe("in the shop", () => {
+  it("walks by the shop's own blocked cells", () => {
+    const session = inside();
+    expect(walk(session, 4, 3)).toBe(false); // the island
+    expect(walk(session, 8, 2)).toBe(true);
+    play(session, 5 * 60);
+    expect(session.actor.position).toEqual({ x: 8.5, y: 2.5 });
+  });
+
+  it("does nothing yet at the fridge", () => {
+    const session = inside();
+    approach(session, "fridge");
+    play(session, 5 * 60);
+    expect(session.actor.position).toEqual({ x: 8.5, y: 2.5 });
+    expect(interact(session)).toBe(false);
+    expect(session.destination).toBeNull();
+  });
+
+  it("has no street door to approach", () => {
+    expect(approach(inside(), "entry")).toBe(false);
   });
 });

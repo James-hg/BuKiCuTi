@@ -1,10 +1,19 @@
 import { Container, type Graphics } from "pixi.js";
 import { describe, expect, it } from "vitest";
-import { street } from "../content/scenes";
+import { shop, street } from "../content/scenes";
 import { loadFakeArt } from "./art.fake";
-import { createDoorGlow, doorOutline, FLASH_SECONDS, isDoorHit } from "./door";
+import {
+  createDoorGlow,
+  doorMiddle,
+  doorOutline,
+  FLASH_SECONDS,
+  isDoorHit,
+} from "./door";
 import { raised } from "./ink";
+import { EXIT_FRAME } from "./kitchen";
 import { project } from "./projection";
+import { DOOR_FRAME } from "./restaurant";
+import { drawShop } from "./shop";
 import { addToStreet, drawStreet } from "./street";
 
 loadFakeArt();
@@ -126,5 +135,86 @@ describe("createDoorGlow", () => {
     expect(order.indexOf(made.art.label)).toBeLessThan(order.indexOf("figure"));
     // The see-through effect fades every "building-" prop.
     expect(made.art.label.startsWith("building-")).toBe(false);
+  });
+});
+
+const exit = shop.sites.find(({ id }) => id === "exit")!.cell;
+/** A point on the inside door's front, by distance along it and height in px. */
+const onExit = (along: number, height: number) =>
+  raised(along, exit.y + 0.96, height);
+
+describe("the street door with a frame spelled out", () => {
+  it.each([
+    ["its own frame", DOOR_FRAME],
+    ["front given as 1", { ...DOOR_FRAME, front: 1 }],
+  ])("is the same outline as before, from %s", (_, frame) => {
+    expect(doorOutline(door, frame)).toEqual(doorOutline(door));
+  });
+
+  it("keeps its glow where it was, just over the door's wall piece", () => {
+    expect(createDoorGlow(door).art.zIndex).toBe(project({ x: 8.5, y: 6.5 }).y + 1);
+  });
+
+  it("has its middle halfway up the frame", () => {
+    const middle = onWall(8.5, 42);
+    expect(doorMiddle(door).x).toBeCloseTo(middle.x);
+    expect(doorMiddle(door).y).toBeCloseTo(middle.y);
+  });
+});
+
+describe("the inside door", () => {
+  const art = drawShop(shop);
+  const painted = art.getChildByLabel("props")!.getChildByLabel("exit") as Graphics;
+  const hit = (along: number, height: number) =>
+    isDoorHit(exit, onExit(along, height), EXIT_FRAME);
+
+  it("is outlined on its painted front", () => {
+    const corners = [
+      onExit(2.25, 0),
+      onExit(2.95, 0),
+      onExit(2.95, 72),
+      onExit(2.25, 72),
+    ];
+    doorOutline(exit, EXIT_FRAME).forEach((point, i) => {
+      expect(point.x).toBeCloseTo(corners[i].x);
+      expect(point.y).toBeCloseTo(corners[i].y);
+    });
+  });
+
+  it.each([2.27, 2.45, 2.6, 2.75, 2.93])(
+    "takes taps on the paint %s tiles along, at any height",
+    (along) => {
+      for (const height of [2, 20, 36, 55, 70]) {
+        expect(painted.containsPoint(onExit(along, height))).toBe(true);
+        expect(hit(along, height)).toBe(true);
+      }
+    },
+  );
+
+  it.each([
+    ["left of it", 2.23, 36],
+    ["right of it", 2.97, 36],
+    ["above it", 2.6, 73],
+    ["below it", 2.6, -1],
+  ])("leaves a tap just %s as ground", (_, along, height) => {
+    expect(hit(along, height)).toBe(false);
+  });
+
+  it("matches the art's left side and top, within its own lid and side", () => {
+    const bounds = painted.getLocalBounds();
+    const outline = doorOutline(exit, EXIT_FRAME);
+    expect(bounds.minX).toBeGreaterThan(outline[0].x - 5);
+    expect(bounds.minX).toBeLessThanOrEqual(outline[0].x);
+    expect(bounds.minY).toBeGreaterThan(outline[3].y - 5);
+    expect(bounds.maxY).toBeLessThan(outline[1].y + 5);
+  });
+
+  it("draws its glow straight over the door", () => {
+    const glow = createDoorGlow(exit, EXIT_FRAME);
+    addToStreet(art, glow.art);
+    const props = art.getChildByLabel("props")!;
+    props.sortChildren();
+    const order = props.children.map((child) => child.label);
+    expect(order.indexOf("door-glow")).toBe(order.indexOf("exit") + 1);
   });
 });
