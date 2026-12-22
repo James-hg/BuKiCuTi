@@ -5,8 +5,12 @@ import { cellCenter, toCell } from "../world/grid";
 import { isWalkable } from "../world/path";
 import type { Cell, Point } from "../types";
 import { ACTOR_BODY, drawActor, placeActor } from "./actor";
+import { loadFakeArt } from "./art.fake";
 import { project, unproject } from "./projection";
 import { drawShop } from "./shop";
+
+// The shopkeeper is a sprite.
+loadFakeArt();
 
 const art = drawShop(shop);
 const layer = (label: string) => art.getChildByLabel(label) as Container;

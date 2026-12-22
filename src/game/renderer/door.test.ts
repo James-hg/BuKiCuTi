@@ -1,6 +1,7 @@
 import { Container, type Graphics } from "pixi.js";
 import { describe, expect, it } from "vitest";
 import { shop, street } from "../content/scenes";
+import { loadFakeArt } from "./art.fake";
 import {
   createDoorGlow,
   doorMiddle,
@@ -14,6 +15,8 @@ import { project } from "./projection";
 import { DOOR_FRAME } from "./restaurant";
 import { drawShop } from "./shop";
 import { addToStreet, drawStreet } from "./street";
+
+loadFakeArt();
 
 const door = street.sites[0].cell;
 /** A point on the storefront wall, by distance along it and height in px. */
@@ -126,7 +129,8 @@ describe("createDoorGlow", () => {
     props.sortChildren();
 
     const order = props.children.map((child) => child.label);
-    const wall = order.indexOf("building-8-6");
+    // The door is painted on the restaurant's strip from x 48 to 96.
+    const wall = order.indexOf("building-1");
     expect(order.indexOf(made.art.label)).toBeGreaterThan(wall);
     expect(order.indexOf(made.art.label)).toBeLessThan(order.indexOf("figure"));
     // The see-through effect fades every "building-" prop.
