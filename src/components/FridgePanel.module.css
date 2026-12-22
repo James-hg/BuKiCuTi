@@ -57,6 +57,16 @@
   margin-top: 8px;
 }
 
+.hand {
+  margin-top: 8px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.hand:empty {
+  margin-top: 0;
+}
+
 /* The one part that scrolls, so the heading and the button stay in view. */
 .shelves {
   flex: 1 1 auto;
@@ -84,12 +94,14 @@
 
 .lot {
   display: flex;
-  justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
   padding-top: 8px;
 }
 
 .name {
+  flex: 1 1 0;
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -102,6 +114,81 @@
 .empty {
   padding-top: 8px;
   font-style: italic;
+}
+
+.action,
+.step,
+.confirm,
+.put {
+  min-height: 44px;
+  border: 2px solid var(--pine);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--pine);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.action:focus-visible,
+.step:focus-visible,
+.confirm:focus-visible,
+.put:focus-visible {
+  outline: 3px solid var(--terracotta);
+  outline-offset: 2px;
+}
+
+.action {
+  flex: none;
+  min-width: 5.5em;
+  padding: 0 12px;
+}
+
+/* Under the row it belongs to. */
+.why,
+.picker {
+  flex-basis: 100%;
+}
+
+.why {
+  font-size: 0.875rem;
+  font-style: italic;
+}
+
+.picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.step {
+  width: 44px;
+  font-size: 1.25rem;
+}
+
+.step[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.quantity {
+  min-width: 4em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.confirm {
+  padding: 0 14px;
+  background: var(--pine);
+  color: var(--paper);
+}
+
+.put {
+  width: 100%;
+  margin-top: 8px;
+  border-style: dashed;
 }
 
 .footer {

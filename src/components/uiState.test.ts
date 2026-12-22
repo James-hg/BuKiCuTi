@@ -9,7 +9,7 @@ const [exit, fridge] = shop.sites;
 
 const show = (ui: Partial<UiSnapshot>): UiAction => ({
   type: "show",
-  ui: { scene: "shop", prompt: null, fridge: null, ...ui },
+  ui: { scene: "shop", prompt: null, fridge: null, carried: null, ...ui },
 });
 const used = (focused: boolean): UiAction => ({ type: "used", focused });
 const after = (...actions: UiAction[]): UiState => actions.reduce(nextUi, NO_UI);
@@ -29,7 +29,7 @@ describe("which prompt takes focus", () => {
         show({ prompt: fridge }),
       );
       expect(state).toEqual({
-        ui: { scene: "shop", prompt: fridge, fridge: null },
+        ui: { scene: "shop", prompt: fridge, fridge: null, carried: null },
         takeFocus: true,
         carry: false,
       });
