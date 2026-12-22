@@ -35,7 +35,6 @@ import { bindInput } from "./input";
 import { project } from "./projection";
 import { transitionShare } from "./transition";
 
-const PINE = 0x163c34;
 const MAX_RESOLUTION = 2;
 /** How much closer the view moves in on a door on the way through it. */
 const DOOR_ZOOM = 1.6;
@@ -90,7 +89,7 @@ export function mountGame(
       autoDensity: true,
       antialias: true,
       resolution: Math.min(window.devicePixelRatio || 1, MAX_RESOLUTION),
-      background: PINE,
+      background: 0xd8b88f,
     });
 
     // Pixi's resizeTo only reacts to window resizes, so watch the host as well.
@@ -106,11 +105,12 @@ export function mountGame(
     // Unmounted while init was pending: an Application is only safe to destroy now.
     if (disposed) return release();
 
-    const { loadArt } = await import("./art");
+    const { loadArt, addBackdrop } = await import("./art");
     await loadArt();
     // Disposed while the sprites loaded: release() has already run.
     if (disposed) return;
 
+    addBackdrop(app);
     const session = createSession();
     const shopkeeper = actorArt.drawActor();
 
@@ -279,6 +279,7 @@ export function mountGame(
     };
 
     const openFridge = () => {
+      shopArt.setFridgeOpen(views.shop.world, true);
       // Opened again on the way back: the first view is still the one to keep.
       beforeFridge ??= rig.camera();
       spotInReach()!.glow.flash();
@@ -289,6 +290,7 @@ export function mountGame(
     };
 
     const closeFridge = () => {
+      shopArt.setFridgeOpen(views.shop.world, false);
       showActor(session.actor);
       followFridge();
     };

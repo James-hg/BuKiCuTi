@@ -1,4 +1,5 @@
 import { Container, Graphics, Polygon } from "pixi.js";
+import table from "../../../public/art/sprites.json";
 import type { Cell, Point } from "../types";
 import type { Box } from "./camera";
 import { BRASS, INK, PAPER, raised } from "./ink";
@@ -53,8 +54,14 @@ export function isDoorHit(door: Cell, px: Point, frame?: DoorFrame): boolean {
 export const FRIDGE_FRAME = { from: 0.05, to: 0.95, front: 0.95, height: 80 } as const;
 /** How far north of its cell the fridge reaches, in tiles. */
 const FRIDGE_BACK = -0.3;
-/** The fridge, its open doors and whoever stands at it, in projected px. */
-export const FRIDGE_VIEW: Box = { left: 272, top: 126, right: 400, bottom: 276 };
+// Include both swung doors, even when the camera is tight against the panel.
+const [left, top, width, height] = table.sprites["fridge-open"].crop;
+export const FRIDGE_VIEW: Box = {
+  left,
+  top,
+  right: left + width,
+  bottom: Math.max(top + height, 276), // Keep the shopkeeper's feet in view.
+};
 
 /**
  * Whether a tap at `px`, in projected px, landed on the fridge: its front, east

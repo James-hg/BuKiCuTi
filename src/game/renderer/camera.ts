@@ -1,4 +1,5 @@
-import type { Point, Scene, SceneId, Size } from "../types";
+import type { Point, Scene, Size } from "../types";
+import table from "../../../public/art/sprites.json";
 import { project, unproject } from "./projection";
 
 /** The projected pixel at the middle of the view, and CSS px per projected px. */
@@ -23,11 +24,6 @@ const PANEL = { width: 340, sheetBelow: 700, sheetShare: 0.7 };
 const FIT_MARGIN_PX = 32;
 /** The closest zoom, as a multiple of fit. */
 const MAX_ZOOM_OF_FIT = 3;
-/** Projected px of wall standing above the ground's north corner. */
-const HEADROOM: Record<SceneId, number> = { street: 0, shop: 90 };
-/** Projected px of floor slab hanging below the ground's south corner. */
-const FOOTROOM: Record<SceneId, number> = { street: 0, shop: 22 };
-
 const clamp = (value: number, min: number, max: number) =>
   Math.min(max, Math.max(min, value));
 
@@ -69,19 +65,16 @@ export function zoomAt(
 
 /** The whole ground, its walls and its slab, centered, with a margin. */
 export function fit(scene: Scene, view: Size): Camera {
-  const { width, height } = scene.size;
-  // The ground is a diamond: these opposite corners give its bounding box.
-  const across =
-    project({ x: width, y: 0 }).x - project({ x: 0, y: height }).x;
-  const headroom = HEADROOM[scene.id];
-  const footroom = FOOTROOM[scene.id];
-  const ground =
-    project({ x: width, y: height }).y - project({ x: 0, y: 0 }).y;
-  const down = ground + headroom + footroom;
+  // The cedar tips and slab extend beyond the playable grid.
+  const street = scene.id === "street";
+  const [left, y, across, height] = street
+    ? table.sprites.ground.crop
+    : table.sprites["shop-room"].crop;
+  const top = street ? Math.min(y, table.sprites["cedar-north"].crop[1]) : y;
+  const down = y + height - top;
   const room = (side: number) => Math.max(side - 2 * FIT_MARGIN_PX, 1);
-  const middle = project({ x: width / 2, y: height / 2 });
   return {
-    centerPx: { x: middle.x, y: middle.y + (footroom - headroom) / 2 },
+    centerPx: { x: left + across / 2, y: top + down / 2 },
     zoom: Math.min(room(view.width) / across, room(view.height) / down),
   };
 }
