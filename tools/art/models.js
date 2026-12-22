@@ -6,16 +6,17 @@
 import { AT, compose, rnd, Scene, TYPE, turnX, turnY, turnZ } from "./scene.js";
 
 /** Projected px per unit of height. */
-const PX_PER_UNIT = 58.788;
+export const PX_PER_UNIT = 58.788;
 /** How tall the restaurant's walls stand, in units. */
 const WALL = 1.75;
 /** Box corner radii, as a multiple of what each box asks for. */
-const STYLE = { round: 0.6 };
+export const STYLE = { round: 0.6 };
 /** The restaurant's windows and lanterns. */
-const WINDOW_EMISSION = 0.75;
+export const WINDOW_EMISSION = 0.75;
 const LAMP_EMISSION = 1.6;
 
-const PALETTE = {
+/** Named colors, shared with the shop in shop.js. */
+export const PALETTE = {
   ink: 0x1c1b1c, shoe: 0x26211f, skin: 0xc98d68, hair: 0x241a17, gold: 0xb98f45, gold2: 0xb0884c,
   leafd: 0x16261a, slab: 0x8c7a66, pave: 0xb7b0a4, pave2: 0xa59e92, wood: 0x95683f, wood2: 0x6d482c,
   kerb: 0xc4beb2, road: 0x57575a, road2: 0x45464a, water: 0x1d4a56, water2: 0x32697a, line: 0xd9d5ca,
@@ -26,11 +27,20 @@ const PALETTE = {
   door2: 0x174f4c, mat: 0x5e4431, awning: 0xa3322e, awning2: 0xe6dcc8, sign: 0x3e291e,
   signface: 0xe9d9b4, slate: 0x33383c, lantern: 0xf6c985, lantern2: 0xc8432c, post: 0x24403f,
   hull: 0xe0ded6, shirt: 0xe6dcc8, apron: 0x1f6a64, trouser: 0x39404e,
+  // Only in the shop.
+  plank: 0xa17852, plank2: 0x8e6544, wall: 0xdfd0b2, wains: 0x7b4e2d, wains2: 0x4b2e1b,
+  tile: 0xc5d2c8, cab: 0x8a5b35, cab2: 0x9b6b41, top: 0xd2c9b9, hob: 0x2a2b2f, copper: 0xb3663a,
+  fridge: 0xa3aaac, liner: 0xe9ecea, lamp: 0xfff1d6, table: 0x86502d, broth: 0xb0301c,
+  broth2: 0xe4cf9c, pic1: 0xd9cdb0, pic2: 0x2e6470, pic3: 0x4f7558, pot: 0x9d5a3b, soil: 0x3a2a20,
+  mush: 0xd8c8ab, meat: 0xa3403a, meat2: 0xd79c8e, plate: 0xe6dfd2,
 };
 
-/** A lit paper lantern with dark caps. It gives no shadow of its own. */
-function lantern(s, x, y, z, r, c = "lantern") {
-  s.ellipsoid(x, y, z, r, r, r * 1.25, { c, em: LAMP_EMISSION, flag: 1 });
+/**
+ * A lit paper lantern with dark caps. It gives no shadow of its own, and no
+ * light to what is around it unless `cast` sets how strongly it shines.
+ */
+export function lantern(s, x, y, z, r, c = "lantern", cast = 0) {
+  s.ellipsoid(x, y, z, r, r, r * 1.25, { c, em: cast || LAMP_EMISSION, flag: cast ? 0 : 1 });
   s.cylinder(x, y, z + r * 1.05, z + r * 1.3, r * 0.4, r * 0.4, { c: "ink" });
   s.cylinder(x, y, z - r * 1.3, z - r * 1.05, r * 0.4, r * 0.4, { c: "ink" });
 }

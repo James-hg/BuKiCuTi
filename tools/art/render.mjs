@@ -1,5 +1,5 @@
 /**
- * Renders the street sprites into public/art with the locally installed Chrome:
+ * Renders the game's sprites into public/art with the locally installed Chrome:
  *
  *   npm run art              every sprite
  *   npm run art -- pier ferry    only these

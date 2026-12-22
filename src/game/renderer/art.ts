@@ -1,5 +1,5 @@
 /**
- * The street's painted sprites. tools/art renders them into public/art; the
+ * The game's painted sprites. tools/art renders them into public/art; the
  * table both sides read says where each sits and which light layers it has.
  */
 import { Assets, Container, Rectangle, Sprite, Texture, type BLEND_MODES } from "pixi.js";
@@ -8,7 +8,7 @@ import table from "../../../public/art/sprites.json";
 export type ArtName = keyof typeof table.sprites;
 type Layer = "base" | "sun" | "glow" | "shadow";
 
-/** The one light the street ships with: golden hour, frozen. */
+/** The one light the game ships with: golden hour, frozen. */
 export const GOLDEN = Object.freeze({
   /** Tints the daylight base. The sun layers were rendered to sit on this. */
   base: Number.parseInt(table.baseTint.slice(1), 16),
@@ -30,7 +30,7 @@ export function artUrl(name: ArtName, layer: string): string {
   return `/art/${layer === name ? name : `${name}-${layer}`}.webp`;
 }
 
-/** Loads every street sprite once. Rejects if one is missing. */
+/** Loads every sprite once. Rejects if one is missing. */
 export async function loadArt(): Promise<void> {
   const names = Object.keys(table.sprites) as ArtName[];
   await Assets.load(
