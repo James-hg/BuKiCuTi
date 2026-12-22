@@ -1,13 +1,15 @@
-import type { Point, Scene, Size } from "../types";
+import type { Point, Scene, SceneId, Size } from "../types";
 import { project, unproject } from "./projection";
 
 /** The projected pixel at the middle of the view, and CSS px per projected px. */
 export type Camera = Readonly<{ centerPx: Point; zoom: number }>;
 
-/** CSS px of clear space around the ground at fit. */
+/** CSS px of clear space around the scene at fit. */
 const FIT_MARGIN_PX = 32;
 /** The closest zoom, as a multiple of fit. */
 const MAX_ZOOM_OF_FIT = 3;
+/** Projected px of wall standing above the ground's north corner. */
+const HEADROOM: Record<SceneId, number> = { street: 0, shop: 90 };
 
 const clamp = (value: number, min: number, max: number) =>
   Math.min(max, Math.max(min, value));
@@ -48,16 +50,19 @@ export function zoomAt(
   };
 }
 
-/** The whole ground, centered, with a margin. */
+/** The whole ground and any walls on it, centered, with a margin. */
 export function fit(scene: Scene, view: Size): Camera {
   const { width, height } = scene.size;
   // The ground is a diamond: these opposite corners give its bounding box.
   const across =
     project({ x: width, y: 0 }).x - project({ x: 0, y: height }).x;
-  const down = project({ x: width, y: height }).y - project({ x: 0, y: 0 }).y;
+  const headroom = HEADROOM[scene.id];
+  const down =
+    project({ x: width, y: height }).y - project({ x: 0, y: 0 }).y + headroom;
   const room = (side: number) => Math.max(side - 2 * FIT_MARGIN_PX, 1);
+  const middle = project({ x: width / 2, y: height / 2 });
   return {
-    centerPx: project({ x: width / 2, y: height / 2 }),
+    centerPx: { x: middle.x, y: middle.y - headroom / 2 },
     zoom: Math.min(room(view.width) / across, room(view.height) / down),
   };
 }
@@ -110,5 +115,25 @@ export function panBy(camera: Camera, delta: Point): Camera {
       y: camera.centerPx.y - delta.y / camera.zoom,
     },
     zoom: camera.zoom,
+  };
+}
+
+/**
+ * The view part way from one camera to another: the center moves evenly and
+ * the zoom by equal ratios. `share` 0 returns `from` and 1 returns `to`, both
+ * as the same object. Easing is the caller's job.
+ */
+export function glide(from: Camera, to: Camera, share: number): Camera {
+  // A bad clock must never strand the view part way.
+  const t = Number.isFinite(share) ? clamp(share, 0, 1) : 1;
+  if (t === 0) return from;
+  if (t === 1) return to;
+  const between = (a: number, b: number) => a + (b - a) * t;
+  return {
+    centerPx: {
+      x: between(from.centerPx.x, to.centerPx.x),
+      y: between(from.centerPx.y, to.centerPx.y),
+    },
+    zoom: from.zoom * (to.zoom / from.zoom) ** t,
   };
 }

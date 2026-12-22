@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { street } from "../content/scenes";
+import { shop, street } from "../content/scenes";
 import type { Point, Size } from "../types";
 import { cellCenter, toCell } from "../world/grid";
 import {
   clampCamera,
   fit,
+  glide,
   panBy,
   toScreen,
   toWorld,
@@ -84,6 +85,13 @@ describe("fit", () => {
       expect(Math.min(left, top)).toBeCloseTo(32, 6);
     },
   );
+
+  it.each([
+    [laptop, 1216 / 1344],
+    [desktop, 1376 / 1344],
+  ])("leaves the street with no headroom at %o", (view, zoom) => {
+    expect(fit(street, view)).toEqual({ centerPx: { x: 96, y: 336 }, zoom });
+  });
 
   it("stays usable in a view smaller than its margins", () => {
     const { zoom } = fit(street, { width: 0, height: 0 });
@@ -214,5 +222,87 @@ describe("clampCamera", () => {
     expect(grown.zoom).toBe(fit(street, desktop).zoom);
     // A smaller view allows the old zoom as it is.
     expect(clampCamera(grown, street, laptop)).toEqual(grown);
+  });
+});
+
+describe("fit in the shop", () => {
+  /** Projected px of wall the camera has to leave room for. */
+  const wall = 90;
+  const corners: Point[] = [
+    { x: 0, y: 0 },
+    { x: shop.size.width, y: 0 },
+    { x: shop.size.width, y: shop.size.height },
+    { x: 0, y: shop.size.height },
+  ];
+
+  it.each([
+    [laptop, 656 / 522],
+    [desktop, 1376 / 864],
+  ])("centers the room and its walls at %o", (view, zoom) => {
+    const camera = fit(shop, view);
+    expect(camera.centerPx).toEqual({ x: 48, y: 171 });
+    expect(camera.zoom).toBeCloseTo(zoom, 9);
+  });
+
+  it.each([laptop, desktop, narrow, { width: 1600, height: 500 }])(
+    "keeps the wall top and every corner inside the margin at %o",
+    (view) => {
+      const camera = fit(shop, view);
+      const ground = corners.map((c) => toScreen(c, camera, view));
+      const top = toScreen(corners[0], camera, view).y - wall * camera.zoom;
+
+      expect(top).toBeGreaterThanOrEqual(32 - 1e-6);
+      for (const point of ground) {
+        expect(point.x).toBeGreaterThanOrEqual(32 - 1e-6);
+        expect(point.x).toBeLessThanOrEqual(view.width - 32 + 1e-6);
+        expect(point.y).toBeLessThanOrEqual(view.height - 32 + 1e-6);
+      }
+    },
+  );
+
+  it("survives clamping, so a fitted view does not jump", () => {
+    const camera = fit(shop, laptop);
+    expect(clampCamera(camera, shop, laptop)).toEqual(camera);
+  });
+
+  it("holds zoom between the new fit and 3× that", () => {
+    const base = fit(shop, laptop);
+    const clamped = (times: number) =>
+      clampCamera({ ...base, zoom: base.zoom * times }, shop, laptop).zoom;
+    expect(clamped(0.2)).toBe(base.zoom);
+    expect(clamped(9)).toBe(base.zoom * 3);
+
+    const wheeled = zoomWithin(base, { x: 640, y: 360 }, 100, shop, laptop);
+    expect(wheeled.zoom).toBeCloseTo(base.zoom * 3, 9);
+  });
+});
+
+describe("glide", () => {
+  const from: Camera = { centerPx: { x: 100, y: 200 }, zoom: 1 };
+  const to: Camera = { centerPx: { x: 300, y: -40 }, zoom: 4 };
+
+  it("returns each end as the same object", () => {
+    expect(glide(from, to, 0)).toBe(from);
+    expect(glide(from, to, 1)).toBe(to);
+  });
+
+  it("moves the center evenly and the zoom by equal ratios", () => {
+    expect(glide(from, to, 0.5)).toEqual({ centerPx: { x: 200, y: 80 }, zoom: 2 });
+    expect(glide(to, from, 0.5)).toEqual({ centerPx: { x: 200, y: 80 }, zoom: 2 });
+  });
+
+  it("holds a share outside 0 to 1 at the nearer end", () => {
+    expect(glide(from, to, -0.2)).toBe(from);
+    expect(glide(from, to, 1.7)).toBe(to);
+  });
+
+  it.each([NaN, Infinity, -Infinity])("arrives for a share of %s", (share) => {
+    expect(glide(from, to, share)).toBe(to);
+  });
+
+  it("leaves both cameras alone", () => {
+    const ends = structuredClone([from, to]);
+    glide(from, to, 0.3);
+    expect([from, to]).toEqual(ends);
   });
 });
