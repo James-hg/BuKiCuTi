@@ -1,7 +1,8 @@
 import type { Application, Container } from "pixi.js";
-import { createSession, type Session } from "../core/session";
-import type { Actor, Point, Scene } from "../types";
+import { createSession, type Command, type Session } from "../core/session";
+import type { Actor, Point, Scene, UiSnapshot } from "../types";
 import { toCell } from "../world/grid";
+import { nearbySite } from "../world/interaction";
 import {
   clampCamera,
   fit,
@@ -16,23 +17,28 @@ import { project } from "./projection";
 
 const PINE = 0x163c34;
 const MAX_RESOLUTION = 2;
-/** Where Home keeps its usual text-editing meaning. */
-const FORM_FIELD =
+/** Where keys such as Home and E keep their usual text-editing meaning. */
+export const FORM_FIELD =
   "input, textarea, select, [contenteditable]:not([contenteditable='false'])";
 
 /**
  * Starts one Pixi application inside `host` and returns its handle immediately.
  * The canvas is attached only once it is ready to show, so an empty host means
- * "still loading or failed". `onError` is never called after `dispose`.
+ * "still loading or failed". `onUi` gets each new scene or prompt. `dispatch`
+ * does nothing until the game is ready. Neither callback runs, and nothing can
+ * be dispatched, after `dispose`.
  */
 export function mountGame(
   host: HTMLElement,
   onError: (message: string) => void,
-): { dispose(): void } {
+  onUi: (state: UiSnapshot) => void,
+): { dispose(): void; dispatch(command: Command): void } {
   let disposed = false;
   let teardown: (() => void) | null = null;
+  let send: ((command: Command) => void) | null = null;
 
   const release = () => {
+    send = null;
     const run = teardown;
     teardown = null;
     run?.();
@@ -40,12 +46,14 @@ export function mountGame(
 
   const start = async () => {
     // All load on demand so Pixi stays out of server rendering.
-    const [pixi, streetArt, actorArt, { createRejectCue }] = await Promise.all([
-      import("pixi.js"),
-      import("./street"),
-      import("./actor"),
-      import("./cue"),
-    ]);
+    const [pixi, streetArt, actorArt, doorArt, { createRejectCue }] =
+      await Promise.all([
+        import("pixi.js"),
+        import("./street"),
+        import("./actor"),
+        import("./door"),
+        import("./cue"),
+      ]);
     if (disposed) return;
 
     const app = new pixi.Application();
@@ -75,24 +83,46 @@ export function mountGame(
     const world = streetArt.drawStreet(session.scene);
     const shopkeeper = actorArt.drawActor();
     streetArt.addToStreet(world, shopkeeper);
+    const entry = session.scene.sites.find(({ id }) => id === "entry")!;
+    const glow = doorArt.createDoorGlow(entry.cell);
+    streetArt.addToStreet(world, glow.art);
     // Added after the terrain and props, so it draws over them and pans along.
     const cue = createRejectCue();
     world.addChild(cue.art);
     app.stage.addChild(world);
-    detachCamera = attachCamera(app, world, session.scene, (point) => {
-      if (!session.dispatch({ type: "walk", goal: toCell(point) })) {
-        // The clicked spot, not the cell: a roof click picks ground behind it.
-        cue.show(project(point), world.scale.x);
-      }
-    });
-    stopSession = runSession(app, session, cue.tick, ({ position }) => {
-      actorArt.placeActor(shopkeeper, position);
+
+    const publish = whenChanged(onUi);
+    const showActor = (actor: Readonly<Actor>) => {
+      actorArt.placeActor(shopkeeper, actor.position);
       streetArt.revealBehindRestaurant(world, shopkeeper, actorArt.ACTOR_BODY);
+      const prompt = nearbySite(session.scene, actor);
+      glow.setReady(prompt?.id === entry.id);
+      publish({ scene: session.scene.id, prompt });
+    };
+    detachCamera = attachCamera(app, world, session.scene, (point) => {
+      const px = project(point);
+      // The door stands upright, so test its painted frame before the ground.
+      const command: Command = doorArt.isDoorHit(entry.cell, px)
+        ? { type: "approach", id: entry.id }
+        : { type: "walk", goal: toCell(point) };
+      // Show a new order at once, so the prompt goes before the first step.
+      if (session.dispatch(command)) showActor(session.actor);
+      // The clicked spot, not the cell: a roof click picks ground behind it.
+      else cue.show(px, world.scale.x);
     });
 
     app.canvas.style.display = "block";
     host.appendChild(app.canvas);
     observer.observe(host);
+
+    send = (command) => {
+      if (session.dispatch(command) && command.type === "interact") glow.flash();
+    };
+    const onFrame = (seconds: number) => {
+      cue.tick(seconds);
+      glow.tick(seconds);
+    };
+    stopSession = runSession(app, session, onFrame, showActor);
   };
 
   start().catch((error: unknown) => {
@@ -107,6 +137,21 @@ export function mountGame(
       disposed = true;
       release();
     },
+    dispatch(command) {
+      send?.(command);
+    },
+  };
+}
+
+/** Passes on only the snapshots whose scene or prompt differs from the last. */
+function whenChanged(
+  onUi: (state: UiSnapshot) => void,
+): (state: UiSnapshot) => void {
+  let sent: UiSnapshot | null = null;
+  return (state) => {
+    if (sent?.scene === state.scene && sent.prompt === state.prompt) return;
+    sent = state;
+    onUi(state);
   };
 }
 

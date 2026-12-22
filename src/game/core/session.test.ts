@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { street } from "../content/scenes";
-import type { Point } from "../types";
+import type { ObjectId, Point } from "../types";
 import { toCell } from "../world/grid";
 import { isWalkable } from "../world/path";
 import { createSession, type Session } from "./session";
@@ -204,5 +204,92 @@ describe("tick", () => {
     play(session, 30);
     expect(before.position).toEqual({ x: 8.5, y: 10.5 });
     expect(before.route).toHaveLength(3);
+  });
+});
+
+const approach = (session: Session, id: ObjectId) =>
+  session.dispatch({ type: "approach", id });
+
+const interact = (session: Session) => session.dispatch({ type: "interact" });
+
+describe("an approach command", () => {
+  it("is a walk to the site's approach", () => {
+    const [approaching, walking] = [createSession(), createSession()];
+    expect(approach(approaching, "entry")).toBe(walk(walking, 8, 7));
+    expect(approaching.actor).toEqual(walking.actor);
+    play(approaching, 60);
+    expect(approaching.actor).toEqual({ position: { x: 8.5, y: 7.5 }, route: [] });
+  });
+
+  it("keeps an actor already there", () => {
+    const session = createSession();
+    walk(session, 8, 7);
+    play(session, 60);
+    const arrived = session.actor;
+    expect(approach(session, "entry")).toBe(true);
+    expect(session.actor).toBe(arrived);
+  });
+
+  it("turns a walk already under way", () => {
+    const session = createSession();
+    walk(session, 2, 10);
+    play(session, 30);
+    expect(approach(session, "entry")).toBe(true);
+    play(session, 3 * 60);
+    expect(session.actor).toEqual({ position: { x: 8.5, y: 7.5 }, route: [] });
+  });
+
+  it.each(["fridge", "exit"] as const)(
+    "rejects %s, which the street does not have",
+    (id) => {
+      const session = createSession();
+      walk(session, 2, 10);
+      const walking = session.actor;
+      expect(approach(session, id)).toBe(false);
+      expect(session.actor).toBe(walking);
+    },
+  );
+});
+
+describe("an interact command", () => {
+  it("succeeds at rest on the mat, without moving the actor", () => {
+    const session = createSession();
+    approach(session, "entry");
+    play(session, 60);
+    const arrived = session.actor;
+    expect(interact(session)).toBe(true);
+    expect(session.actor).toBe(arrived);
+  });
+
+  it("fails far from any site", () => {
+    const session = createSession();
+    const start = session.actor;
+    expect(interact(session)).toBe(false);
+    expect(session.actor).toBe(start);
+  });
+
+  it("fails while still walking up", () => {
+    const session = createSession();
+    approach(session, "entry");
+    play(session, 59);
+    expect(interact(session)).toBe(false);
+  });
+
+  it("fails while passing over the mat", () => {
+    const session = createSession();
+    walk(session, 7, 7);
+    play(session, 2 * 60);
+    walk(session, 9, 7);
+    session.tick(1 / 3); // one tile: exactly on the mat, still going
+    expect(session.actor.position).toEqual({ x: 8.5, y: 7.5 });
+    expect(interact(session)).toBe(false);
+  });
+
+  it("fails as soon as the actor has been sent away", () => {
+    const session = createSession();
+    approach(session, "entry");
+    play(session, 60);
+    walk(session, 8, 10);
+    expect(interact(session)).toBe(false);
   });
 });

@@ -13,6 +13,12 @@ const ROOF = 0x8c8478;
 const LAMPLIGHT = 0xf0c276;
 const SHADED_GLASS = 0x3f5f5c;
 
+/**
+ * The painted door frame: from and to along its cell in tiles, height in px. It
+ * stands on the wall line y = door.y + 1. The door's hit area uses the same.
+ */
+export const DOOR_FRAME = { from: 0.08, to: 0.92, height: 84 } as const;
+
 /** A wall surface addressed by distance along it (tiles) and height (pixels). */
 type Face = (along: number, height: number) => Point;
 
@@ -150,7 +156,7 @@ function drawAwning(
 }
 
 function drawDoor(g: Graphics, face: Face, at: number): void {
-  panel(g, face, [at + 0.08, at + 0.92], [0, 84], STONE);
+  panel(g, face, [at + DOOR_FRAME.from, at + DOOR_FRAME.to], [0, DOOR_FRAME.height], STONE);
   panel(g, face, [at + 0.16, at + 0.84], [0, 77], TEAL);
   panel(g, face, [at + 0.27, at + 0.73], [43, 69], LAMPLIGHT);
   stroke(g, face(at + 0.5, 43), face(at + 0.5, 69), { color: TEAL, width: 2 });
@@ -158,7 +164,7 @@ function drawDoor(g: Graphics, face: Face, at: number): void {
   panel(g, face, [at + 0.27, at + 0.73], [9, 33], 0x26665f);
   const knob = face(at + 0.74, 38);
   g.circle(knob.x, knob.y, 3).fill({ color: BRASS }).stroke({ width: 1, color: INK });
-  panel(g, face, [at + 0.02, at + 0.98], [84, 92], STONE);
+  panel(g, face, [at + 0.02, at + 0.98], [DOOR_FRAME.height, 92], STONE);
 }
 
 function drawWallLamp(g: Graphics, at: Point): void {
