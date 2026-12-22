@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Cell } from "../types";
-import { street } from "./scenes";
+import { findPath, isWalkable } from "../world/path";
+import { shop, shopCounter, shopIsland, shopTable, street } from "./scenes";
 
 const key = ({ x, y }: Cell) => `${x},${y}`;
 const blocked = new Set(street.blocked.map(key));
@@ -39,5 +40,83 @@ describe("street fixture", () => {
     expect(Object.isFrozen(street)).toBe(true);
     expect(Object.isFrozen(street.blocked)).toBe(true);
     expect(Object.isFrozen(street.sites[0].approach)).toBe(true);
+  });
+});
+
+const shopBlocked = new Set(shop.blocked.map(key));
+const shopOpen: Cell[] = [];
+for (let x = 0; x < 10; x++) {
+  for (let y = 0; y < 8; y++) {
+    if (isWalkable(shop, { x, y })) shopOpen.push({ x, y });
+  }
+}
+
+describe("shop fixture", () => {
+  it("is 10 by 8 with its spawn", () => {
+    expect(shop.id).toBe("shop");
+    expect(shop.size).toEqual({ width: 10, height: 8 });
+    expect(shop.spawn).toEqual({ x: 2, y: 6 });
+  });
+
+  it("shares its footprints with the art", () => {
+    expect(shopTable).toEqual({ x0: 1, x1: 2, y0: 2, y1: 3 });
+    expect(shopIsland).toEqual({ x0: 4, x1: 5, y0: 3, y1: 4 });
+    expect(shopCounter).toEqual({ x0: 3, x1: 8, y0: 0, y1: 1 });
+  });
+
+  it("blocks exactly the table, island, back counter and exit", () => {
+    const within = (x: number, y: number) =>
+      (x >= 1 && x <= 2 && y >= 2 && y <= 3) ||
+      (x >= 4 && x <= 5 && y >= 3 && y <= 4) ||
+      (x >= 3 && x <= 8 && y <= 1) ||
+      (x === 2 && y === 7);
+    for (let x = 0; x < 10; x++) {
+      for (let y = 0; y < 8; y++) {
+        expect([x, y, shopBlocked.has(key({ x, y }))]).toEqual([x, y, within(x, y)]);
+      }
+    }
+    expect(shop.blocked).toHaveLength(21);
+    expect(shopBlocked.size).toBe(21);
+    expect(shopOpen).toHaveLength(59);
+  });
+
+  it("lists the exit and then the fridge", () => {
+    expect(shop.sites).toEqual([
+      { id: "exit", cell: { x: 2, y: 7 }, approach: { x: 2, y: 6 }, label: "Exit" },
+      { id: "fridge", cell: { x: 8, y: 1 }, approach: { x: 8, y: 2 }, label: "Inspect fridge" },
+    ]);
+  });
+
+  it("blocks every site cell and leaves every approach open", () => {
+    for (const site of shop.sites) {
+      expect(isWalkable(shop, site.cell)).toBe(false);
+      expect(isWalkable(shop, site.approach)).toBe(true);
+    }
+  });
+
+  it("has a legal route from the spawn to the fridge", () => {
+    const route = findPath(shop, shop.spawn, { x: 8, y: 2 })!;
+    expect(route.at(-1)).toEqual({ x: 8, y: 2 });
+    let previous = shop.spawn;
+    for (const next of route) {
+      expect(Math.abs(next.x - previous.x) + Math.abs(next.y - previous.y)).toBe(1);
+      expect(isWalkable(shop, next)).toBe(true);
+      previous = next;
+    }
+  });
+
+  it("can reach every open cell from the spawn", () => {
+    const cutOff = shopOpen.filter((goal) => !findPath(shop, shop.spawn, goal));
+    expect(cutOff).toEqual([]);
+  });
+
+  it("cannot be mutated at runtime", () => {
+    for (const part of [shop, shop.size, shop.blocked, shop.sites, shopTable, shopIsland, shopCounter]) {
+      expect(Object.isFrozen(part)).toBe(true);
+    }
+    expect(shop.blocked.every((part) => Object.isFrozen(part))).toBe(true);
+    for (const site of shop.sites) {
+      expect([site, site.cell, site.approach].every((part) => Object.isFrozen(part))).toBe(true);
+    }
   });
 });
