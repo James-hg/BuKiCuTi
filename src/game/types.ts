@@ -17,3 +17,6 @@ export type Scene = {
   blocked: readonly Cell[];
   sites: readonly Site[];
 };
+
+/** `route` holds the cells still to visit, nearest first. */
+export type Actor = { position: Point; route: readonly Cell[] };
