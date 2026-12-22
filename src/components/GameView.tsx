@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { mountGame } from "@/game/renderer/mount";
-import type { UiSnapshot } from "@/game/types";
+import { FridgePanel } from "./FridgePanel";
 import styles from "./GameView.module.css";
 import { Prompt } from "./Prompt";
+import { NO_UI, nextUi } from "./uiState";
 
 /**
  * Hosts the game canvas. React never renders into `.host`, which belongs to
@@ -14,28 +15,33 @@ export function GameView() {
   const hostRef = useRef<HTMLDivElement>(null);
   const [attempt, setAttempt] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [ui, setUi] = useState<UiSnapshot | null>(null);
+  const [{ ui, takeFocus }, update] = useReducer(nextUi, NO_UI);
   const gameRef = useRef<ReturnType<typeof mountGame> | null>(null);
 
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
-    const game = mountGame(host, setError, setUi);
+    const game = mountGame(host, setError, (next) =>
+      update({ type: "show", ui: next }),
+    );
     gameRef.current = game;
     return () => {
       gameRef.current = null;
       game.dispose();
-      setUi(null);
+      update({ type: "reset" });
     };
   }, [attempt]);
 
-  const activate = useCallback(() => {
+  const activate = useCallback((focused: boolean) => {
+    update({ type: "used", focused });
     gameRef.current?.dispatch({ type: "interact" });
   }, []);
 
+  const closeFridge = () => gameRef.current?.dispatch({ type: "closeFridge" });
+
   const retry = () => {
     setError(null);
-    setUi(null);
+    update({ type: "reset" });
     setAttempt((current) => current + 1);
   };
 
@@ -57,8 +63,16 @@ export function GameView() {
       </div>
       {/* Stays mounted, so a screen reader hears a prompt as it appears. */}
       <div aria-live="polite">
-        {ui?.prompt && <Prompt site={ui.prompt} onActivate={activate} />}
+        {ui?.prompt && (
+          <Prompt
+            key={ui.prompt.id}
+            site={ui.prompt}
+            takeFocus={takeFocus}
+            onActivate={activate}
+          />
+        )}
       </div>
+      {ui?.fridge && <FridgePanel fridge={ui.fridge} onClose={closeFridge} />}
     </main>
   );
 }

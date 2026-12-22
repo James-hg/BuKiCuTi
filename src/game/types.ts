@@ -1,3 +1,5 @@
+import type { FridgeView } from "./content/fridge";
+
 /**
  * Shared domain shapes. Point values are world tiles unless a name says pixels.
  * Coordinates grow east (x) and south (y). No Pixi types belong here.
@@ -22,4 +24,9 @@ export type Scene = {
 export type Actor = { position: Point; route: readonly Cell[] };
 
 /** What the DOM controls show. Sent only when one of these changes. */
-export type UiSnapshot = Readonly<{ scene: SceneId; prompt: Site | null }>;
+export type UiSnapshot = Readonly<{
+  scene: SceneId;
+  prompt: Site | null;
+  /** What the open fridge holds, or null while it is shut. */
+  fridge: FridgeView | null;
+}>;

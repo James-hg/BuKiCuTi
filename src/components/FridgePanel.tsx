@@ -2,6 +2,7 @@
 
 import { useEffect, useEffectEvent, useId, useRef } from "react";
 import type { FridgeView } from "../game/content/fridge";
+import { ignoreHeldEnter } from "./keys";
 import styles from "./FridgePanel.module.css";
 
 /**
@@ -86,6 +87,7 @@ export function FridgePanel({
           type="button"
           className={styles.close}
           onClick={() => dialogRef.current?.close()}
+          onKeyDown={ignoreHeldEnter}
         >
           Close door
         </button>

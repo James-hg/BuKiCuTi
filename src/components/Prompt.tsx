@@ -1,6 +1,7 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { FORM_FIELD } from "../game/renderer/mount";
 import type { Site } from "../game/types";
+import { ignoreHeldEnter } from "./keys";
 import styles from "./Prompt.module.css";
 
 /** A fresh press of E on its own, outside text fields. */
@@ -14,20 +15,29 @@ export function isActivation(event: KeyboardEvent): boolean {
 
 /**
  * Offers what can be done at `site`, by click or by E. The key is heard only
- * while the prompt is on screen.
+ * while the prompt is on screen. With `takeFocus` it takes keyboard focus as it
+ * appears. `onActivate` is told whether it had focus when used.
  */
 export function Prompt({
   site,
+  takeFocus,
   onActivate,
 }: {
   site: Site;
-  onActivate: () => void;
+  takeFocus: boolean;
+  onActivate: (focused: boolean) => void;
 }) {
+  const buttonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (takeFocus) buttonRef.current?.focus();
+  }, [takeFocus]);
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (!isActivation(event)) return;
       event.preventDefault();
-      onActivate();
+      onActivate(document.activeElement === buttonRef.current);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -35,14 +45,13 @@ export function Prompt({
 
   return (
     <button
+      ref={buttonRef}
       type="button"
       className={styles.button}
       aria-keyshortcuts="E"
-      onClick={onActivate}
-      // A held Enter would otherwise click again with every repeat.
-      onKeyDown={(event) => {
-        if (event.repeat && event.key === "Enter") event.preventDefault();
-      }}
+      // Safari does not focus a button it clicks, so ask rather than assume.
+      onClick={(event) => onActivate(document.activeElement === event.currentTarget)}
+      onKeyDown={ignoreHeldEnter}
     >
       <span>{site.label}</span>
       <kbd className={styles.key} aria-hidden="true">

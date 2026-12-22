@@ -1,3 +1,4 @@
+import { starterFridge, type FridgeView } from "../content/fridge";
 import { shop, street } from "../content/scenes";
 import type { Actor, Cell, ObjectId, Scene, SceneId } from "../types";
 import { cellCenter } from "../world/grid";
@@ -32,6 +33,7 @@ export type Command =
   | Readonly<{ type: "walk"; goal: Cell }>
   | Readonly<{ type: "approach"; id: ObjectId }>
   | Readonly<{ type: "interact" }>
+  | Readonly<{ type: "closeFridge" }>
   | Readonly<{ type: "arrive" }>;
 
 export type Session = {
@@ -42,12 +44,18 @@ export type Session = {
    * other command is refused and nobody moves. The caller decides how long.
    */
   readonly destination: SceneId | null;
+  /**
+   * What the fridge holds while its door is open, else null. Meanwhile only
+   * `closeFridge` is taken and nobody moves.
+   */
+  readonly fridge: FridgeView | null;
   /** A new object whenever the actor moves or takes a route. */
   readonly actor: Readonly<Actor>;
   /**
    * False when nothing could be done: the goal cannot be reached, the scene has
    * no such site, there is nothing to use here, a move between scenes is under
-   * way, or there is none to complete. The actor carries on as before.
+   * way or there is none to complete, the fridge is open or there is none to
+   * close. The actor carries on as before.
    */
   dispatch(command: Command): boolean;
   /** Moves the world on by `seconds` of active play. */
@@ -59,6 +67,7 @@ export function createSession(): Session {
   let scene = street;
   let actor: Actor = { position: cellCenter(scene.spawn), route: [] };
   let destination: SceneId | null = null;
+  let fridge: FridgeView | null = null;
 
   const walk = (goal: Cell): boolean => {
     const next = retarget(scene, actor, goal);
@@ -68,10 +77,19 @@ export function createSession(): Session {
     return true;
   };
 
-  const leave = (): boolean => {
+  /** Uses the site in reach: opens the fridge or sets off through a door. */
+  const interact = (): boolean => {
     const site = nearbySite(scene, actor);
-    destination = site && transitionTarget(scene.id, site.id);
-    return destination !== null;
+    if (!site) return false;
+    if (site.id === "fridge") fridge = starterFridge;
+    else destination = transitionTarget(scene.id, site.id);
+    return fridge !== null || destination !== null;
+  };
+
+  const closeFridge = (): boolean => {
+    if (!fridge) return false;
+    fridge = null;
+    return true;
   };
 
   const arrive = (): boolean => {
@@ -89,11 +107,15 @@ export function createSession(): Session {
     get destination() {
       return destination;
     },
+    get fridge() {
+      return fridge;
+    },
     get actor() {
       return actor;
     },
     dispatch(command) {
       if (destination) return command.type === "arrive" && arrive();
+      if (fridge) return command.type === "closeFridge" && closeFridge();
       switch (command.type) {
         case "walk":
           return walk(command.goal);
@@ -102,13 +124,14 @@ export function createSession(): Session {
           return site ? walk(site.approach) : false;
         }
         case "interact":
-          return leave();
-        case "arrive":
-          return false; // nowhere pending
+          return interact();
+        case "closeFridge": // already shut
+        case "arrive": // nowhere pending
+          return false;
       }
     },
     tick(seconds) {
-      if (!destination) actor = advance(actor, seconds, TILES_PER_SECOND);
+      if (!destination && !fridge) actor = advance(actor, seconds, TILES_PER_SECOND);
     },
   };
 }

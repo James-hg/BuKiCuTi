@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { starterFridge } from "../content/fridge";
 import { shop, street } from "../content/scenes";
 import type { ObjectId, Point, SceneId } from "../types";
 import { toCell } from "../world/grid";
@@ -399,16 +400,118 @@ describe("in the shop", () => {
     expect(session.actor.position).toEqual({ x: 8.5, y: 2.5 });
   });
 
-  it("does nothing yet at the fridge", () => {
-    const session = inside();
-    approach(session, "fridge");
-    play(session, 5 * 60);
-    expect(session.actor.position).toEqual({ x: 8.5, y: 2.5 });
-    expect(interact(session)).toBe(false);
-    expect(session.destination).toBeNull();
-  });
-
   it("has no street door to approach", () => {
     expect(approach(inside(), "entry")).toBe(false);
+  });
+});
+
+const closeFridge = (session: Session) => session.dispatch({ type: "closeFridge" });
+
+function atTheFridge(): Session {
+  const session = inside();
+  approach(session, "fridge");
+  play(session, 5 * 60);
+  expect(session.actor).toEqual({ position: { x: 8.5, y: 2.5 }, route: [] });
+  return session;
+}
+
+describe("the fridge", () => {
+  const opened = () => {
+    const session = atTheFridge();
+    expect(interact(session)).toBe(true);
+    return session;
+  };
+
+  it("is shut in a new game and on arriving at it", () => {
+    expect(createSession().fridge).toBeNull();
+    expect(atTheFridge().fridge).toBeNull();
+  });
+
+  it("opens from its approach, going nowhere", () => {
+    const session = atTheFridge();
+    const { actor } = session;
+    expect(interact(session)).toBe(true);
+    expect(session.fridge).toBe(starterFridge);
+    expect([session.destination, session.scene]).toEqual([null, shop]);
+    expect(session.actor).toBe(actor);
+  });
+
+  it.each([
+    ["closeFridge", closeFridge],
+    ["arrive", arrive],
+  ])("refuses %s while shut", (_, order) => {
+    const session = atTheFridge();
+    expect(order(session)).toBe(false);
+    expect(session.fridge).toBeNull();
+  });
+
+  it.each([
+    ["interact", interact],
+    ["a walk", (s: Session) => walk(s, 2, 6)],
+    ["a walk to the same cell", (s: Session) => walk(s, 8, 2)],
+    ["an approach", (s: Session) => approach(s, "exit")],
+    ["arrive", arrive],
+  ])("refuses %s while open, and nobody moves", (_, order) => {
+    const session = opened();
+    const { actor } = session;
+    expect(order(session)).toBe(false);
+    play(session, 60);
+    expect(session.actor).toBe(actor);
+    expect(session.fridge).toBe(starterFridge);
+  });
+
+  it("closes once, and then the shopkeeper can walk or open it again", () => {
+    const session = opened();
+    expect(closeFridge(session)).toBe(true);
+    expect(session.fridge).toBeNull();
+    expect(closeFridge(session)).toBe(false);
+    expect(interact(session)).toBe(true);
+    closeFridge(session);
+    expect(walk(session, 2, 6)).toBe(true);
+  });
+
+  it("stays shut while walking up to it or away", () => {
+    const session = inside();
+    approach(session, "fridge");
+    play(session, 60);
+    expect(interact(session)).toBe(false);
+    play(session, 5 * 60);
+    walk(session, 2, 6);
+    expect(interact(session)).toBe(false);
+    expect(session.fridge).toBeNull();
+  });
+
+  it.each([
+    [7, 2],
+    [9, 2],
+    [8, 3],
+    [9, 1],
+  ])("stays shut from (%i,%i)", (x, y) => {
+    const session = inside();
+    walk(session, x, y);
+    play(session, 5 * 60);
+    expect(session.actor.position).toEqual({ x: x + 0.5, y: y + 0.5 });
+    expect(interact(session)).toBe(false);
+    expect(session.fridge).toBeNull();
+  });
+
+  it("cannot be closed or opened on the way through a door", () => {
+    const session = inside();
+    interact(session);
+    expect(session.destination).toBe("street");
+    expect(closeFridge(session)).toBe(false);
+    expect(interact(session)).toBe(false);
+    expect(session.fridge).toBeNull();
+    expect(arrive(session)).toBe(true);
+  });
+
+  it("holds the same lots after ten looks", () => {
+    const before = structuredClone(starterFridge);
+    const session = atTheFridge();
+    for (let i = 0; i < 10; i++) {
+      expect(interact(session)).toBe(true);
+      expect(session.fridge).toEqual(before);
+      expect(closeFridge(session)).toBe(true);
+    }
   });
 });

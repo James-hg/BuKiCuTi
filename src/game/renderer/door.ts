@@ -1,5 +1,6 @@
 import { Container, Graphics, Polygon } from "pixi.js";
 import type { Cell, Point } from "../types";
+import type { Box } from "./camera";
 import { BRASS, INK, PAPER, raised } from "./ink";
 import { project } from "./projection";
 import { DOOR_FRAME } from "./restaurant";
@@ -46,6 +47,33 @@ export function doorMiddle(door: Cell, frame?: DoorFrame): Point {
 /** Whether a tap at `px`, in projected px, landed on the painted door. */
 export function isDoorHit(door: Cell, px: Point, frame?: DoorFrame): boolean {
   return new Polygon(flat(doorOutline(door, frame))).contains(px.x, px.y);
+}
+
+/** The fridge's front, on its cell (8,1). The art is painted to these numbers. */
+export const FRIDGE_FRAME = { from: 0.05, to: 0.95, front: 0.95, height: 80 } as const;
+/** How far north of its cell the fridge reaches, in tiles. */
+const FRIDGE_BACK = -0.3;
+/** The fridge, its open doors and whoever stands at it, in projected px. */
+export const FRIDGE_VIEW: Box = { left: 272, top: 126, right: 400, bottom: 276 };
+
+/**
+ * Whether a tap at `px`, in projected px, landed on the fridge: its front, east
+ * side or top.
+ */
+export function isFridgeHit(cell: Cell, px: Point): boolean {
+  const { from, to, front, height } = FRIDGE_FRAME;
+  const [west, east] = [cell.x + from, cell.x + to];
+  const [north, south] = [cell.y + FRIDGE_BACK, cell.y + front];
+  // The three faces together: round the bottom, then back over the top.
+  const outline = [
+    raised(west, south),
+    raised(east, south),
+    raised(east, north),
+    raised(east, north, height),
+    raised(west, north, height),
+    raised(west, south, height),
+  ];
+  return new Polygon(flat(outline)).contains(px.x, px.y);
 }
 
 export type DoorGlow = Readonly<{

@@ -4,6 +4,21 @@ import { project, unproject } from "./projection";
 /** The projected pixel at the middle of the view, and CSS px per projected px. */
 export type Camera = Readonly<{ centerPx: Point; zoom: number }>;
 
+/** A rectangle, in whichever px its use names. */
+export type Box = Readonly<{
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}>;
+
+/**
+ * What the fridge panel covers: this many CSS px at the right, or this share of
+ * the height at the bottom in a view narrower than `sheetBelow`.
+ * FridgePanel.module.css sets the same numbers.
+ */
+const PANEL = { width: 340, sheetBelow: 700, sheetShare: 0.7 };
+
 /** CSS px of clear space around the scene at fit. */
 const FIT_MARGIN_PX = 32;
 /** The closest zoom, as a multiple of fit. */
@@ -140,4 +155,37 @@ export function glide(from: Camera, to: Camera, share: number): Camera {
     },
     zoom: from.zoom * (to.zoom / from.zoom) ** t,
   };
+}
+
+/** The part of the view the open fridge panel leaves free, in CSS px. */
+export function besidePanel({ width, height }: Size): Box {
+  return width < PANEL.sheetBelow
+    ? { left: 0, top: 0, right: width, bottom: height * (1 - PANEL.sheetShare) }
+    : { left: 0, top: 0, right: width - PANEL.width, bottom: height };
+}
+
+/** How far to move `from`–`to` so it lies in `min`–`max`, or centers if too long. */
+function shiftInto(from: number, to: number, min: number, max: number): number {
+  if (to - from > max - min) return (min + max - from - to) / 2;
+  if (from < min) return min - from;
+  return to > max ? max - to : 0;
+}
+
+/**
+ * The least shift, at the same zoom, that puts `box` (projected px) inside
+ * `clear` (CSS px). Centers it on an axis where it cannot fit. Returns the same
+ * camera when nothing has to move.
+ */
+export function reveal(
+  camera: Camera,
+  box: Box,
+  clear: Box,
+  view: Size,
+): Camera {
+  const { centerPx, zoom } = camera;
+  const across = (px: number) => view.width / 2 + (px - centerPx.x) * zoom;
+  const down = (px: number) => view.height / 2 + (px - centerPx.y) * zoom;
+  const x = shiftInto(across(box.left), across(box.right), clear.left, clear.right);
+  const y = shiftInto(down(box.top), down(box.bottom), clear.top, clear.bottom);
+  return x || y ? panBy(camera, { x, y }) : camera;
 }

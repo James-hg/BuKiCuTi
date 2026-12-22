@@ -3,16 +3,20 @@ import { shop, street } from "../content/scenes";
 import type { Point, Size } from "../types";
 import { cellCenter, toCell } from "../world/grid";
 import {
+  besidePanel,
   clampCamera,
   fit,
   glide,
   panBy,
+  reveal,
   toScreen,
   toWorld,
   zoomAt,
   zoomWithin,
+  type Box,
   type Camera,
 } from "./camera";
+import { FRIDGE_VIEW } from "./door";
 import { project, unproject } from "./projection";
 
 const laptop: Size = { width: 1280, height: 720 };
@@ -318,5 +322,75 @@ describe("glide", () => {
     const ends = structuredClone([from, to]);
     glide(from, to, 0.3);
     expect([from, to]).toEqual(ends);
+  });
+});
+
+describe("besidePanel", () => {
+  it.each([
+    ["leaves out 340 px at the right", { width: 1280, height: 720 }, 940, 720],
+    ["does so down to 700 px wide", { width: 700, height: 900 }, 360, 900],
+    ["leaves the top 30% below that", { width: 699, height: 900 }, 699, 270],
+  ])("%s", (_, view, right, bottom) => {
+    const clear = besidePanel(view);
+    expect(clear).toMatchObject({ left: 0, top: 0, right });
+    expect(clear.bottom).toBeCloseTo(bottom);
+  });
+});
+
+describe("reveal", () => {
+  const view: Size = { width: 1000, height: 800 };
+  const clear: Box = { left: 20, top: 20, right: 620, bottom: 780 };
+  const camera: Camera = { centerPx: { x: 0, y: 0 }, zoom: 2 };
+
+  /** Where `box` shows through `shown`, in CSS px. */
+  function onScreen(box: Box, shown: Camera, size: Size = view): Box {
+    const start = toScreen(unproject({ x: box.left, y: box.top }), shown, size);
+    const end = toScreen(unproject({ x: box.right, y: box.bottom }), shown, size);
+    return { left: start.x, top: start.y, right: end.x, bottom: end.y };
+  }
+
+  it("returns the same camera for a box already clear", () => {
+    expect(reveal(camera, { left: -100, top: -50, right: 0, bottom: 50 }, clear, view)).toBe(camera);
+    // Touching the edges on every side is still clear.
+    expect(reveal(camera, { left: -240, top: -190, right: 60, bottom: 190 }, clear, view)).toBe(camera);
+  });
+
+  it("moves only the axis that needs it, just far enough", () => {
+    const box = { left: 50, top: 0, right: 150, bottom: 40 };
+    const shown = reveal(camera, box, clear, view);
+    // Its right edge was at 800 px and must be at 620.
+    expect(shown).toEqual({ centerPx: { x: 90, y: 0 }, zoom: 2 });
+    expect(onScreen(box, shown).right).toBeCloseTo(620);
+  });
+
+  it("moves both axes, towards either end", () => {
+    const box = { left: -400, top: 250, right: -300, bottom: 300 };
+    const at = onScreen(box, reveal(camera, box, clear, view));
+    expect(at.left).toBeCloseTo(20);
+    expect(at.bottom).toBeCloseTo(780);
+  });
+
+  it("centers a box that is too long for an axis, on that axis alone", () => {
+    const box = { left: 0, top: 0, right: 400, bottom: 40 };
+    const shown = reveal(camera, box, clear, view);
+    const at = onScreen(box, shown);
+    expect((at.left + at.right) / 2).toBeCloseTo(320);
+    expect(shown.centerPx.y).toBe(0);
+  });
+
+  it.each([
+    ["1280×720", laptop],
+    ["1440×900", desktop],
+  ])("clears the fridge beside the panel at %s, at fit and at 3×", (_, size) => {
+    const free = besidePanel(size);
+    const base = fit(shop, size);
+    for (const times of [1, 3]) {
+      const from = { ...base, zoom: base.zoom * times };
+      const at = onScreen(FRIDGE_VIEW, reveal(from, FRIDGE_VIEW, free, size), size);
+      expect(at.left).toBeGreaterThanOrEqual(-1e-6);
+      expect(at.top).toBeGreaterThanOrEqual(-1e-6);
+      expect(at.right).toBeLessThanOrEqual(free.right + 1e-6);
+      expect(at.bottom).toBeLessThanOrEqual(free.bottom + 1e-6);
+    }
   });
 });
