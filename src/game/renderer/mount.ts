@@ -1,6 +1,6 @@
 import type { Application, Container } from "pixi.js";
-import { street } from "../content/scenes";
-import type { Cell, Scene } from "../types";
+import { createSession, type Session } from "../core/session";
+import type { Actor, Cell, Scene } from "../types";
 import { toCell } from "../world/grid";
 import {
   clampCamera,
@@ -38,10 +38,11 @@ export function mountGame(
   };
 
   const start = async () => {
-    // Both load on demand so Pixi stays out of server rendering.
-    const [pixi, { drawStreet }] = await Promise.all([
+    // All load on demand so Pixi stays out of server rendering.
+    const [pixi, streetArt, actorArt] = await Promise.all([
       import("pixi.js"),
       import("./street"),
+      import("./actor"),
     ]);
     if (disposed) return;
 
@@ -57,19 +58,28 @@ export function mountGame(
     // Pixi's resizeTo only reacts to window resizes, so watch the host as well.
     const observer = new ResizeObserver(() => app.resize());
     let detachCamera = () => {};
+    let stopSession = () => {};
     teardown = () => {
       observer.disconnect();
       detachCamera();
+      stopSession();
       app.destroy({ removeView: true }, { children: true });
     };
     // Unmounted while init was pending: an Application is only safe to destroy now.
     if (disposed) return release();
 
+    const session = createSession();
     // The world container. Screen-space overlays would be its siblings.
-    const world = drawStreet(street);
+    const world = streetArt.drawStreet(session.scene);
+    const shopkeeper = actorArt.drawActor();
+    streetArt.addToStreet(world, shopkeeper);
     app.stage.addChild(world);
-    detachCamera = attachCamera(app, world, street, () => {
-      // S1-005 sends the tapped cell to the session as a walk command.
+    detachCamera = attachCamera(app, world, session.scene, (goal) =>
+      session.dispatch({ type: "walk", goal }),
+    );
+    stopSession = runSession(app, session, ({ position }) => {
+      actorArt.placeActor(shopkeeper, position);
+      streetArt.revealBehindRestaurant(world, shopkeeper, actorArt.ACTOR_BODY);
     });
 
     app.canvas.style.display = "block";
@@ -89,6 +99,41 @@ export function mountGame(
       disposed = true;
       release();
     },
+  };
+}
+
+/**
+ * Runs `session` on Pixi's ticker, its only clock, and reports each change of
+ * the actor. A hidden page stops time. Returns the disposer.
+ */
+function runSession(
+  app: Application,
+  session: Session,
+  onActor: (actor: Readonly<Actor>) => void,
+): () => void {
+  let shown = session.actor;
+  onActor(shown);
+
+  const step = () => {
+    session.tick(app.ticker.deltaMS / 1000);
+    if (session.actor === shown) return;
+    shown = session.actor;
+    onActor(shown);
+  };
+
+  // Restarting the ticker times from now, so the hidden gap is never walked.
+  const onVisibility = () => {
+    if (document.hidden) app.ticker.stop();
+    else app.ticker.start();
+  };
+
+  app.ticker.add(step);
+  document.addEventListener("visibilitychange", onVisibility);
+  onVisibility();
+
+  return () => {
+    document.removeEventListener("visibilitychange", onVisibility);
+    app.ticker.remove(step);
   };
 }
 

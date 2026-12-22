@@ -14,6 +14,8 @@ const PLANK = [CEDAR, 0xb28052];
 const ROAD = 0x7b756b;
 const VERGE = 0x647a4c;
 const SLAB = 14;
+/** How see-through the restaurant turns while someone is behind it. */
+const REVEAL_ALPHA = 0.4;
 
 /** A raised thing and the world point where it meets the ground. */
 type Prop = { id: string; foot: Point; art: Graphics };
@@ -23,6 +25,36 @@ export function drawStreet(scene: Scene): Container {
   const street = new Container({ label: "street" });
   street.addChild(drawTerrain(scene), drawProps(scene));
   return street;
+}
+
+/** Stands `figure` in the depth-sorted layer, among the props. */
+export function addToStreet(street: Container, figure: Container): void {
+  propsOf(street).addChild(figure);
+}
+
+/**
+ * Fades the whole restaurant while a wall or roof in front of `figure` covers
+ * one of its `body` points (offsets from the feet), so nobody walks out of sight.
+ */
+export function revealBehindRestaurant(
+  street: Container,
+  figure: Container,
+  body: readonly Point[],
+): void {
+  const pieces = propsOf(street).children.filter((prop) =>
+    prop.label.startsWith("building-"),
+  ) as Graphics[];
+  const points = body.map(({ x, y }) => ({ x: figure.x + x, y: figure.y + y }));
+  const hidden = pieces.some(
+    (piece) =>
+      piece.zIndex > figure.zIndex &&
+      points.some((point) => piece.containsPoint(point)),
+  );
+  for (const piece of pieces) piece.alpha = hidden ? REVEAL_ALPHA : 1;
+}
+
+function propsOf(street: Container): Container {
+  return street.getChildByLabel("props")!;
 }
 
 function within({ x, y }: Cell, area: Footprint): boolean {
