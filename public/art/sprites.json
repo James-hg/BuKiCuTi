@@ -10,6 +10,13 @@
     "ferry": { "crop": [424, 176, 216, 196], "layers": ["base", "sun"] },
     "pier": { "crop": [552, 236, 160, 184], "layers": ["base", "sun", "glow"] },
     "actor": { "crop": [-40, -72, 80, 88], "layers": ["base", "sun"] },
-    "shadow": { "crop": [-40, -72, 160, 104], "layers": ["shadow"] }
+    "shadow": { "crop": [-40, -72, 160, 104], "layers": ["shadow"] },
+    "shop-room": { "crop": [-404, -96, 904, 556], "layers": ["base", "sun", "glow"] },
+    "shop-counter": { "crop": [46, 40, 340, 202], "layers": ["base", "sun"] },
+    "fridge": { "crop": [288, 126, 144, 140], "layers": ["base", "sun"] },
+    "fridge-open": { "crop": [266, 126, 166, 140], "layers": ["base", "sun"] },
+    "shop-table": { "crop": [-104, 66, 112, 84], "layers": ["base", "sun"] },
+    "shop-island": { "crop": [-44, 140, 184, 122], "layers": ["base", "sun"] },
+    "shop-exit": { "crop": [-278, 170, 46, 96], "layers": ["base", "sun", "glow"] }
   }
 }

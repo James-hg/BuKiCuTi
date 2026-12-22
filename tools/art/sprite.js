@@ -8,12 +8,13 @@
  */
 import { actorModel, streetModel } from "./models.js";
 import { AT, TYPE, UNSEEN } from "./scene.js";
+import { shopModel } from "./shop.js";
 import { trace } from "./trace.js";
 
 const SAMPLES = 64;
 const QUALITY = 0.9;
 /** A sprite too large to trace at once, cut into this many parts each way. */
-const PARTS = { ground: 2 };
+const PARTS = { ground: 2, "shop-room": 2 };
 /** Projected px traced past each part's edge and then trimmed off. */
 const OVERLAP = 24;
 
@@ -133,9 +134,16 @@ async function renderPart(name, primitives, crop, layerNames, tint) {
   return Object.fromEntries(Object.entries(layers).map(([layer, image]) => [layer, halve(image)]));
 }
 
+/** The model a sprite is a piece of. */
+function modelFor(name) {
+  if (name === "actor" || name === "shadow") return actorModel();
+  if (name.startsWith("shop-") || name.startsWith("fridge")) return shopModel(name === "fridge-open");
+  return streetModel();
+}
+
 /** Only the named piece is seen. Everything else still casts shadows on it. */
 function primitivesFor(name) {
-  const { scene, pieces } = name === "actor" || name === "shadow" ? actorModel() : streetModel();
+  const { scene, pieces } = modelFor(name);
   const [start, end] = pieces[name];
   scene.primitives.forEach((primitive, i) => {
     if ((i < start || i >= end) && primitive[AT.type] !== TYPE.group) primitive[AT.flag] += UNSEEN;
