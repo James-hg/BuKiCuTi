@@ -1,17 +1,22 @@
 import { Container, type Graphics } from "pixi.js";
 import { describe, expect, it } from "vitest";
 import { shop, street } from "../content/scenes";
+import { toCell } from "../world/grid";
+import { isWalkable } from "../world/path";
 import { loadFakeArt } from "./art.fake";
 import {
   createDoorGlow,
   doorMiddle,
   doorOutline,
   FLASH_SECONDS,
+  FRIDGE_FRAME,
+  FRIDGE_VIEW,
   isDoorHit,
+  isFridgeHit,
 } from "./door";
 import { raised } from "./ink";
 import { EXIT_FRAME } from "./kitchen";
-import { project } from "./projection";
+import { project, unproject } from "./projection";
 import { DOOR_FRAME } from "./restaurant";
 import { drawShop } from "./shop";
 import { addToStreet, drawStreet } from "./street";
@@ -216,5 +221,80 @@ describe("the inside door", () => {
     props.sortChildren();
     const order = props.children.map((child) => child.label);
     expect(order.indexOf("door-glow")).toBe(order.indexOf("exit") + 1);
+  });
+});
+
+const fridge = shop.sites.find(({ id }) => id === "fridge")!;
+
+describe("the fridge", () => {
+  const { x, y } = fridge.cell;
+  const hit = (px: { x: number; y: number }) => isFridgeHit(fridge.cell, px);
+
+  it.each([
+    ["the front", raised(x + 0.5, y + 0.95, 40)],
+    ["the foot of the front", raised(x + 0.5, y + 0.95, 1)],
+    ["the front's left edge", raised(x + 0.06, y + 0.95, 40)],
+    ["the front's right edge", raised(x + 0.94, y + 0.95, 40)],
+    ["the east side", raised(x + 0.95, y + 0.3, 40)],
+    ["the back of the east side", raised(x + 0.95, y - 0.29, 40)],
+    ["the top", raised(x + 0.5, y + 0.3, 80)],
+    ["the back of the top", raised(x + 0.5, y - 0.29, 80)],
+  ])("takes a tap on %s", (_, px) => {
+    expect(hit(px)).toBe(true);
+  });
+
+  it.each([
+    ["left of the front", raised(x + 0.04, y + 0.95, 40)],
+    ["below the front", raised(x + 0.5, y + 0.95, -1)],
+    ["below the east side", raised(x + 0.95, y + 0.3, -1)],
+    ["behind the east side", raised(x + 0.95, y - 0.31, 40)],
+    ["behind the top", raised(x + 0.5, y - 0.31, 80)],
+  ])("leaves a tap just %s", (_, px) => {
+    expect(hit(px)).toBe(false);
+  });
+
+  it("leaves taps on the counter beside it to the ground, which is blocked", () => {
+    for (const along of [6.5, 7, 7.5, 7.9]) {
+      for (const height of [2, 15, 30]) {
+        const px = raised(along, 2, height);
+        expect(hit(px)).toBe(false);
+        expect(isWalkable(shop, toCell(unproject(px)))).toBe(false);
+      }
+    }
+  });
+
+  it("lights up in front of its art and behind whoever stands at it", () => {
+    const art = drawShop(shop);
+    const glow = createDoorGlow(fridge.cell, FRIDGE_FRAME);
+    const figure = new Container({ label: "figure" });
+    figure.zIndex = project({ x: x + 0.5, y: y + 1.5 }).y;
+    addToStreet(art, glow.art);
+    addToStreet(art, figure);
+    const props = art.getChildByLabel("props")!;
+    props.sortChildren();
+    const painted = props.children.filter(({ label }) => label.includes("fridge"));
+    expect(painted.length).toBeGreaterThan(0);
+    const order = props.children.indexOf(glow.art);
+    for (const piece of painted) {
+      expect(props.children.indexOf(piece)).toBeLessThan(order);
+    }
+    expect(order).toBeLessThan(props.children.indexOf(figure));
+  });
+
+  it("is kept in view whole, with whoever stands at it", () => {
+    const { left, top, right, bottom } = FRIDGE_VIEW;
+    const feet = project({ x: x + 0.5, y: y + 1.5 });
+    for (const px of [
+      ...doorOutline(fridge.cell, FRIDGE_FRAME),
+      raised(x + 0.95, y - 0.3, 80),
+      raised(x + 0.05, y - 0.3, 80),
+      feet,
+      { x: feet.x, y: feet.y - 62 },
+    ]) {
+      expect(px.x).toBeGreaterThanOrEqual(left);
+      expect(px.x).toBeLessThanOrEqual(right);
+      expect(px.y).toBeGreaterThanOrEqual(top);
+      expect(px.y).toBeLessThanOrEqual(bottom);
+    }
   });
 });

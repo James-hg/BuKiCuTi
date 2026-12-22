@@ -6,7 +6,7 @@ import { isActivation, Prompt } from "./Prompt";
 const [entry] = street.sites;
 
 describe("Prompt", () => {
-  const html = renderToStaticMarkup(<Prompt site={entry} onActivate={() => {}} />);
+  const html = renderToStaticMarkup(<Prompt site={entry} takeFocus={false} onActivate={() => {}} />);
 
   it("is a real button with the site's verb", () => {
     expect(html).toMatch(/^<button [^>]*type="button"/);
@@ -18,7 +18,7 @@ describe("Prompt", () => {
     expect(html).toContain('aria-keyshortcuts="E"');
   });
 
-  it("never takes focus by itself", () => {
+  it("never takes focus by markup", () => {
     expect(html).not.toMatch(/autofocus/i);
   });
 });

@@ -1,4 +1,8 @@
-/* A paper sheet at the right edge, or along the bottom of a narrow view. */
+/*
+ * A paper sheet at the right edge, or along the bottom of a narrow view. The
+ * camera keeps the fridge clear of it: when changing its 340px width, 70%
+ * height or 700px breakpoint, change PANEL in game/renderer/camera.ts too.
+ */
 .panel {
   position: fixed;
   inset: 0 0 0 auto;

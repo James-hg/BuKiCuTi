@@ -2,21 +2,31 @@ import type { Application, Container } from "pixi.js";
 import { shop, street } from "../content/scenes";
 import {
   createSession,
-  transitionTarget,
   type Command,
   type Session,
 } from "../core/session";
-import type { Actor, Point, Scene, SceneId, Site, UiSnapshot } from "../types";
+import type {
+  Actor,
+  ObjectId,
+  Point,
+  Scene,
+  SceneId,
+  Site,
+  UiSnapshot,
+} from "../types";
 import { toCell } from "../world/grid";
 import { nearbySite } from "../world/interaction";
 import {
+  besidePanel,
   clampCamera,
   fit,
   glide,
   panBy,
+  reveal,
   toScreen,
   toWorld,
   zoomWithin,
+  type Box,
   type Camera,
 } from "./camera";
 import type { RejectCue } from "./cue";
@@ -29,7 +39,10 @@ const PINE = 0x163c34;
 const MAX_RESOLUTION = 2;
 /** How much closer the view moves in on a door on the way through it. */
 const DOOR_ZOOM = 1.6;
-const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
+/** CSS px kept clear around the fridge while its panel is open. */
+const FRIDGE_MARGIN_PX = 24;
+const prefersStill = () =>
+  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** Where keys such as Home and E keep their usual text-editing meaning. */
 export const FORM_FIELD =
   "input, textarea, select, [contenteditable]:not([contenteditable='false'])";
@@ -37,9 +50,9 @@ export const FORM_FIELD =
 /**
  * Starts one Pixi application inside `host` and returns its handle immediately.
  * The canvas is attached only once it is ready to show, so an empty host means
- * "still loading or failed". `onUi` gets each new scene or prompt. `dispatch`
- * does nothing until the game is ready. Neither callback runs, and nothing can
- * be dispatched, after `dispose`.
+ * "still loading or failed". `onUi` gets each new scene or prompt, and the
+ * fridge opening or closing. `dispatch` does nothing until the game is ready.
+ * Neither callback runs, and nothing can be dispatched, after `dispose`.
  */
 export function mountGame(
   host: HTMLElement,
@@ -101,27 +114,45 @@ export function mountGame(
     const session = createSession();
     const shopkeeper = actorArt.drawActor();
 
-    /** Puts a scene's art on the stage, with its way out and its own cross. */
+    /** Puts a scene's art on the stage, with its sites and its own cross. */
     const makeView = (
       scene: Scene,
       world: Container,
-      frame?: DoorFrame,
+      frames: Partial<Record<ObjectId, DoorFrame>> = {},
     ): View => {
-      const door = scene.sites.find(({ id }) => transitionTarget(scene.id, id))!;
-      const glow = doorArt.createDoorGlow(door.cell, frame);
-      streetArt.addToStreet(world, glow.art);
+      const spots = scene.sites.map((site): Spot => {
+        const frame = frames[site.id];
+        const glow = doorArt.createDoorGlow(site.cell, frame);
+        streetArt.addToStreet(world, glow.art);
+        return { site, frame, glow };
+      });
       // Added after the terrain and props, so it draws over them and pans along.
       const cue = cues.createRejectCue();
       world.addChild(cue.art);
       app.stage.addChild(world);
-      return { scene, world, door, frame, glow, cue };
+      return { scene, world, spots, cue };
     };
     // Both are drawn once, now. Only the shopkeeper's one is ever visible.
     const views: Record<SceneId, View> = {
       street: makeView(street, streetArt.drawStreet(street)),
-      shop: makeView(shop, shopArt.drawShop(shop), kitchen.EXIT_FRAME),
+      shop: makeView(shop, shopArt.drawShop(shop), {
+        exit: kitchen.EXIT_FRAME,
+        fridge: doorArt.FRIDGE_FRAME,
+      }),
     };
     const current = () => views[session.scene.id];
+    /** The site the shopkeeper stands at, with its frame and glow. */
+    const spotInReach = () => {
+      const { scene, spots } = current();
+      const site = nearbySite(scene, session.actor);
+      return spots.find((spot) => spot.site === site);
+    };
+    const isHit = ({ site, frame }: Spot, px: Point) =>
+      site.id === "fridge"
+        ? doorArt.isFridgeHit(site.cell, px)
+        : doorArt.isDoorHit(site.cell, px, frame);
+    /** Passing through a door or looking in the fridge: the world waits. */
+    const busy = () => session.destination !== null || session.fridge !== null;
     const showScene = () => {
       for (const view of Object.values(views)) {
         view.world.visible = view === current();
@@ -132,29 +163,36 @@ export function mountGame(
 
     const publish = whenChanged(onUi);
     const showActor = (actor: Readonly<Actor>) => {
-      const { scene, world, door, glow } = current();
+      const { scene, world, spots } = current();
       actorArt.placeActor(shopkeeper, actor.position);
       if (scene.id === "street") {
         streetArt.revealBehindRestaurant(world, shopkeeper, actorArt.ACTOR_BODY);
       }
       const site = nearbySite(scene, actor);
-      glow.setReady(site?.id === door.id);
-      // Nothing is offered on the way through, or by the fridge until it opens.
-      const offered =
-        site && !session.destination && transitionTarget(scene.id, site.id);
-      publish({ scene: scene.id, prompt: offered ? site : null });
+      const { fridge } = session;
+      for (const spot of spots) {
+        spot.glow.setReady(spot.site === site && !fridge);
+      }
+      // Nothing is offered on the way through, or while the fridge is open.
+      publish({ scene: scene.id, prompt: busy() ? null : site, fridge });
     };
+
+    /** The view's own move, while one is under way. */
+    let move: Move | null = null;
 
     const rig = attachCamera(
       app,
       current,
-      () => session.destination !== null,
+      () => busy() || move !== null,
+      (camera) => resettle(camera),
       (point) => {
-        const { door, frame, cue, world } = current();
+        if (busy()) return;
+        const { spots, cue, world } = current();
         const px = project(point);
-        // The door stands upright, so test its painted front before the ground.
-        const command: Command = doorArt.isDoorHit(door.cell, px, frame)
-          ? { type: "approach", id: door.id }
+        // Sites stand upright, so test their painted shapes before the ground.
+        const spot = spots.find((candidate) => isHit(candidate, px));
+        const command: Command = spot
+          ? { type: "approach", id: spot.site.id }
           : { type: "walk", goal: toCell(point) };
         // Show a new order at once, so the prompt goes before the first step.
         if (session.dispatch(command)) showActor(session.actor);
@@ -164,13 +202,10 @@ export function mountGame(
     );
     detachCamera = rig.detach;
 
-    /** The move in on a door, while one is under way. */
-    let move: { from: Camera; to: Camera; elapsed: number } | null = null;
     /** The street view left behind, to come back to. */
     let outdoors: Camera | null = null;
 
     const arrive = () => {
-      move = null;
       if (!session.dispatch({ type: "arrive" })) return;
       showScene();
       const { scene } = session;
@@ -186,23 +221,76 @@ export function mountGame(
     };
 
     const leave = () => {
-      const { scene, door, frame, glow } = current();
+      const { scene } = current();
+      const { site, frame, glow } = spotInReach()!;
       const from = rig.camera();
       if (scene.id === "street") outdoors = from;
       glow.flash();
       showActor(session.actor); // takes the prompt down
       // Reduced motion holds the view still for the same moment, then cuts. The
       // pause keeps a double press from going in and straight back out.
-      const still = window.matchMedia(REDUCED_MOTION).matches;
-      const to = still ? from : clampCamera(
+      const to = prefersStill() ? from : clampCamera(
         {
-          centerPx: doorArt.doorMiddle(door.cell, frame),
+          centerPx: doorArt.doorMiddle(site.cell, frame),
           zoom: from.zoom * DOOR_ZOOM,
         },
         scene,
         app.screen,
       );
-      move = { from, to, elapsed: 0 };
+      move = { from, to, elapsed: 0, done: arrive };
+    };
+
+    /** The view from before the fridge opened, until it is back in place. */
+    let beforeFridge: Camera | null = null;
+
+    /**
+     * Where the view belongs while the fridge is open, or on the way back from
+     * it. Null at any other time.
+     */
+    const fridgeView = (): Camera | null => {
+      if (!beforeFridge) return null;
+      const view = app.screen;
+      const home = clampCamera(beforeFridge, current().scene, view);
+      if (!session.fridge) return home;
+      const clear = inset(besidePanel(view), FRIDGE_MARGIN_PX);
+      return reveal(home, doorArt.FRIDGE_VIEW, clear, view);
+    };
+
+    /** The view for a window that has just changed size. */
+    const resettle = (camera: Camera): Camera => {
+      const goal = fridgeView();
+      if (!goal) return clampCamera(camera, current().scene, app.screen);
+      if (!move) return goal;
+      move = { ...move, to: goal };
+      return camera;
+    };
+
+    /** Takes the view to `fridgeView`, at once with reduced motion. */
+    const followFridge = () => {
+      const done = () => {
+        if (!session.fridge) beforeFridge = null;
+      };
+      const to = fridgeView()!;
+      if (prefersStill()) {
+        move = null;
+        rig.show(to);
+        done();
+      } else move = { from: rig.camera(), to, elapsed: 0, done };
+    };
+
+    const openFridge = () => {
+      // Opened again on the way back: the first view is still the one to keep.
+      beforeFridge ??= rig.camera();
+      spotInReach()!.glow.flash();
+      // A press begun before the panel must not act after it.
+      rig.dropGesture();
+      showActor(session.actor);
+      followFridge();
+    };
+
+    const closeFridge = () => {
+      showActor(session.actor);
+      followFridge();
     };
 
     app.canvas.style.display = "block";
@@ -212,19 +300,24 @@ export function mountGame(
     send = (command) => {
       // `arrive` is this renderer's own, sent when the move through a door ends.
       if (command.type === "arrive" || !session.dispatch(command)) return;
-      if (command.type === "interact") leave();
+      if (command.type === "closeFridge") closeFridge();
+      else if (command.type === "interact" && session.fridge) openFridge();
+      else if (command.type === "interact") leave();
       else showActor(session.actor);
     };
     const onFrame = (seconds: number) => {
-      for (const { cue, glow } of Object.values(views)) {
+      for (const { cue, spots } of Object.values(views)) {
         cue.tick(seconds);
-        glow.tick(seconds);
+        for (const { glow } of spots) glow.tick(seconds);
       }
       if (!move) return;
-      move.elapsed += seconds;
+      move = { ...move, elapsed: move.elapsed + seconds };
       const share = transitionShare(move.elapsed);
       rig.show(glide(move.from, move.to, share));
-      if (share === 1) arrive();
+      if (share < 1) return;
+      const { done } = move;
+      move = null;
+      done();
     };
     stopSession = runSession(app, session, onFrame, showActor);
   };
@@ -251,21 +344,46 @@ export function mountGame(
 type View = Readonly<{
   scene: Scene;
   world: Container;
-  /** The way through to the other scene. */
-  door: Site;
-  /** Where its door is painted, when not in the wall as the street's is. */
-  frame: DoorFrame | undefined;
-  glow: DoorGlow;
+  spots: readonly Spot[];
   cue: RejectCue;
 }>;
 
-/** Passes on only the snapshots whose scene or prompt differs from the last. */
-function whenChanged(
+/** The view on its way somewhere, and what happens once there. */
+type Move = Readonly<{
+  from: Camera;
+  to: Camera;
+  elapsed: number;
+  done: () => void;
+}>;
+
+/** A site and how it lights up. */
+type Spot = Readonly<{
+  site: Site;
+  /** Where its front is painted, when not in the wall as the street's door is. */
+  frame: DoorFrame | undefined;
+  glow: DoorGlow;
+}>;
+
+/** `box` drawn in by `by` px on every side. */
+const inset = ({ left, top, right, bottom }: Box, by: number): Box => ({
+  left: left + by,
+  top: top + by,
+  right: right - by,
+  bottom: bottom - by,
+});
+
+/** Passes on only the snapshots that differ from the last in some field. */
+export function whenChanged(
   onUi: (state: UiSnapshot) => void,
 ): (state: UiSnapshot) => void {
   let sent: UiSnapshot | null = null;
   return (state) => {
-    if (sent?.scene === state.scene && sent.prompt === state.prompt) return;
+    if (
+      sent?.scene === state.scene &&
+      sent.prompt === state.prompt &&
+      sent.fridge === state.fridge
+    )
+      return;
     sent = state;
     onUi(state);
   };
@@ -313,12 +431,14 @@ function runSession(
 /**
  * Shows the current scene through a camera that follows drags, the wheel and
  * Home, all of which wait while `locked`. Taps are picked through the same
- * transform that draws.
+ * transform that draws, and always passed on. `resettle` gives the view to show
+ * after the window changes size.
  */
 function attachCamera(
   app: Application,
   current: () => Readonly<{ scene: Scene; world: Container }>,
   locked: () => boolean,
+  resettle: (camera: Camera) => Camera,
   onPoint: (world: Point) => void,
 ) {
   let camera = fit(current().scene, app.screen);
@@ -332,8 +452,7 @@ function attachCamera(
     world.scale.set(camera.zoom);
   };
 
-  const onResize = () =>
-    show(clampCamera(camera, current().scene, app.screen));
+  const onResize = () => show(resettle(camera));
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== "Home") return;
@@ -348,9 +467,7 @@ function attachCamera(
   const bind = () =>
     bindInput(
       app.canvas,
-      (px) => {
-        if (!locked()) onPoint(toWorld(px, camera, app.screen));
-      },
+      (px) => onPoint(toWorld(px, camera, app.screen)),
       (delta) => {
         if (locked()) return;
         show(clampCamera(panBy(camera, delta), current().scene, app.screen));
