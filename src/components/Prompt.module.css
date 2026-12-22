@@ -1,0 +1,35 @@
+/* Floats over the canvas on its own, so nothing else blocks clicks. */
+.button {
+  position: absolute;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 14px 0 20px;
+  border: 2px solid var(--paper);
+  border-radius: 6px;
+  background: var(--pine);
+  color: var(--paper);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.button:focus-visible {
+  outline: 3px solid var(--brass);
+  outline-offset: 3px;
+}
+
+.key {
+  min-width: 26px;
+  padding: 2px 6px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: center;
+}

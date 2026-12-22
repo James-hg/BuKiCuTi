@@ -20,3 +20,6 @@ export type Scene = {
 
 /** `route` holds the cells still to visit, nearest first. */
 export type Actor = { position: Point; route: readonly Cell[] };
+
+/** What the DOM controls show. Sent only when one of these changes. */
+export type UiSnapshot = Readonly<{ scene: SceneId; prompt: Site | null }>;
