@@ -186,8 +186,10 @@ export function mountGame(
       if (scene.id === "street") outdoors = from;
       glow.flash();
       showActor(session.actor); // takes the prompt down
-      if (window.matchMedia(REDUCED_MOTION).matches) return arrive();
-      const to = clampCamera(
+      // Reduced motion holds the view still for the same moment, then cuts. The
+      // pause keeps a double press from going in and straight back out.
+      const still = window.matchMedia(REDUCED_MOTION).matches;
+      const to = still ? from : clampCamera(
         {
           centerPx: doorArt.doorMiddle(door.cell, frame),
           zoom: from.zoom * DOOR_ZOOM,
