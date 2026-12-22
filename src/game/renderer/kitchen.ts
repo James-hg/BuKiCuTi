@@ -13,7 +13,6 @@ export type Prop = { id: string; foot: Point; art: Graphics };
 const COUNTER = 24;
 const TABLE = 20;
 const FRIDGE = 80;
-const DOOR = 72;
 /** The back counter's depth, from just off the wall to just inside its cells. */
 const BACK = 0.05;
 const FRONT = 1.95;
@@ -370,15 +369,22 @@ function tray(g: Graphics, rect: Rect, filling: number): void {
   }
 }
 
+/**
+ * The exit door as painted: along its cell and out to its front in tiles, height
+ * in px. The door's hit area uses the same.
+ */
+export const EXIT_FRAME = { from: 0.25, to: 0.95, front: 0.96, height: 72 } as const;
+
 /** The teal way out, standing on the open south side of its own cell. */
 function drawDoor(cell: Cell): Prop {
   const g = new Graphics();
-  const front = cell.y + 0.96;
-  const [left, right] = [cell.x + 0.25, cell.x + 0.95];
+  const { height } = EXIT_FRAME;
+  const front = cell.y + EXIT_FRAME.front;
+  const [left, right] = [cell.x + EXIT_FRAME.from, cell.x + EXIT_FRAME.to];
   const face: Face = (along, up) => raised(along, front, up);
 
-  box(g, [left, front - 0.08, right, front], [0, DOOR], { south: STONE, east: 0xb6a78b, lid: STONE });
-  panel(g, face, [left + 0.07, right - 0.07], [0, DOOR - 6], TEAL);
+  box(g, [left, front - 0.08, right, front], [0, height], { south: STONE, east: 0xb6a78b, lid: STONE });
+  panel(g, face, [left + 0.07, right - 0.07], [0, height - 6], TEAL);
   const [from, to] = [left + 0.14, right - 0.14];
   panel(g, face, [from, to], [34, 59], LAMPLIGHT);
   stroke(g, face((from + to) / 2, 34), face((from + to) / 2, 59), { width: 2, color: TEAL });

@@ -10,6 +10,8 @@ const FIT_MARGIN_PX = 32;
 const MAX_ZOOM_OF_FIT = 3;
 /** Projected px of wall standing above the ground's north corner. */
 const HEADROOM: Record<SceneId, number> = { street: 0, shop: 90 };
+/** Projected px of floor slab hanging below the ground's south corner. */
+const FOOTROOM: Record<SceneId, number> = { street: 0, shop: 22 };
 
 const clamp = (value: number, min: number, max: number) =>
   Math.min(max, Math.max(min, value));
@@ -50,19 +52,21 @@ export function zoomAt(
   };
 }
 
-/** The whole ground and any walls on it, centered, with a margin. */
+/** The whole ground, its walls and its slab, centered, with a margin. */
 export function fit(scene: Scene, view: Size): Camera {
   const { width, height } = scene.size;
   // The ground is a diamond: these opposite corners give its bounding box.
   const across =
     project({ x: width, y: 0 }).x - project({ x: 0, y: height }).x;
   const headroom = HEADROOM[scene.id];
-  const down =
-    project({ x: width, y: height }).y - project({ x: 0, y: 0 }).y + headroom;
+  const footroom = FOOTROOM[scene.id];
+  const ground =
+    project({ x: width, y: height }).y - project({ x: 0, y: 0 }).y;
+  const down = ground + headroom + footroom;
   const room = (side: number) => Math.max(side - 2 * FIT_MARGIN_PX, 1);
   const middle = project({ x: width / 2, y: height / 2 });
   return {
-    centerPx: { x: middle.x, y: middle.y - headroom / 2 },
+    centerPx: { x: middle.x, y: middle.y + (footroom - headroom) / 2 },
     zoom: Math.min(room(view.width) / across, room(view.height) / down),
   };
 }
