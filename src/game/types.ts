@@ -11,7 +11,7 @@ export type Cell = Point;
 export type Size = Readonly<{ width: number; height: number }>;
 
 export type SceneId = "street" | "shop";
-export type ObjectId = "entry" | "exit" | "fridge";
+export type ObjectId = "entry" | "exit" | "fridge" | "orders" | "crate" | "bin";
 export type Site = { id: ObjectId; cell: Cell; approach: Cell; label: string };
 export type Scene = {
   id: SceneId;
