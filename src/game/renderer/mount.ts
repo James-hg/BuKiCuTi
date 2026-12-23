@@ -49,8 +49,9 @@ export const FORM_FIELD =
 /**
  * Starts one Pixi application inside `host` and returns its handle immediately.
  * The canvas is attached only once it is ready to show, so an empty host means
- * "still loading or failed". `onUi` gets each new scene or prompt, and the
- * fridge opening or closing. `dispatch` does nothing until the game is ready.
+ * "still loading or failed". `onUi` gets each new scene or prompt, the fridge
+ * opening or closing, and any change to what is on its shelves or in hand.
+ * `dispatch` does nothing until the game is ready.
  * Neither callback runs, and nothing can be dispatched, after `dispose`.
  */
 export function mountGame(
@@ -169,12 +170,17 @@ export function mountGame(
         streetArt.revealBehindRestaurant(world, shopkeeper, actorArt.ACTOR_BODY);
       }
       const site = nearbySite(scene, actor);
-      const { fridge } = session;
+      const { fridge, carried } = session;
       for (const spot of spots) {
         spot.glow.setReady(spot.site === site && !fridge);
       }
       // Nothing is offered on the way through, or while the fridge is open.
-      publish({ scene: scene.id, prompt: busy() ? null : site, fridge });
+      publish({
+        scene: scene.id,
+        prompt: busy() ? null : site,
+        fridge,
+        carried,
+      });
     };
 
     /** The view's own move, while one is under way. */
@@ -383,7 +389,8 @@ export function whenChanged(
     if (
       sent?.scene === state.scene &&
       sent.prompt === state.prompt &&
-      sent.fridge === state.fridge
+      sent.fridge === state.fridge &&
+      sent.carried === state.carried
     )
       return;
     sent = state;

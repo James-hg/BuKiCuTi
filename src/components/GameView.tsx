@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { mountGame } from "@/game/renderer/mount";
+import { CarriedItem } from "./CarriedItem";
 import { FridgePanel } from "./FridgePanel";
 import styles from "./GameView.module.css";
 import { Prompt } from "./Prompt";
@@ -38,6 +39,10 @@ export function GameView() {
   }, []);
 
   const closeFridge = () => gameRef.current?.dispatch({ type: "closeFridge" });
+  const take = (shelf: string, lotId: string, grams: number) =>
+    gameRef.current?.dispatch({ type: "take", shelf, lotId, grams });
+  const putBack = (shelf: string) =>
+    gameRef.current?.dispatch({ type: "putBack", shelf });
 
   const retry = () => {
     setError(null);
@@ -72,7 +77,16 @@ export function GameView() {
           />
         )}
       </div>
-      {ui?.fridge && <FridgePanel fridge={ui.fridge} onClose={closeFridge} />}
+      {ui?.carried && <CarriedItem carried={ui.carried} />}
+      {ui?.fridge && (
+        <FridgePanel
+          fridge={ui.fridge}
+          carried={ui.carried}
+          onTake={take}
+          onPutBack={putBack}
+          onClose={closeFridge}
+        />
+      )}
     </main>
   );
 }

@@ -1,4 +1,5 @@
 import type { FridgeView } from "./content/fridge";
+import type { Carried } from "./core/stock";
 
 /**
  * Shared domain shapes. Point values are world tiles unless a name says pixels.
@@ -29,4 +30,6 @@ export type UiSnapshot = Readonly<{
   prompt: Site | null;
   /** What the open fridge holds, or null while it is shut. */
   fridge: FridgeView | null;
+  /** What is in hand, or null with empty hands. */
+  carried: Carried | null;
 }>;

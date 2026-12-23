@@ -515,3 +515,103 @@ describe("the fridge", () => {
     }
   });
 });
+
+const takeSome = (session: Session, grams = 200) =>
+  session.dispatch({ type: "take", shelf: "Top shelf", lotId: "mushroom-01", grams });
+const putOn = (session: Session, shelf = "Lower shelf") =>
+  session.dispatch({ type: "putBack", shelf });
+
+/** Lots on each shelf as grams, read from the open fridge. */
+const grams = (session: Session) =>
+  session.fridge!.shelves.map(({ lots }) => lots.map((lot) => lot.grams));
+
+describe("taking stock", () => {
+  const opened = () => {
+    const session = atTheFridge();
+    interact(session);
+    return session;
+  };
+
+  it("starts with empty hands", () => {
+    expect(createSession().carried).toBeNull();
+    expect(opened().carried).toBeNull();
+  });
+
+  it("moves grams from the open fridge to the hand and back", () => {
+    const session = opened();
+    expect(takeSome(session)).toBe(true);
+    expect(grams(session)).toEqual([[300], [300]]);
+    expect(session.carried).toMatchObject({ lotId: "mushroom-01", grams: 200 });
+    expect(putOn(session)).toBe(true);
+    expect(grams(session)).toEqual([[300], [300, 200]]);
+    expect(session.carried).toBeNull();
+    expect(starterFridge.shelves[0].lots[0].grams).toBe(500);
+  });
+
+  it("changes nothing when the move is refused", () => {
+    const session = opened();
+    const { fridge } = session;
+    expect(takeSome(session, 501)).toBe(false);
+    expect(putOn(session)).toBe(false);
+    expect([session.fridge, session.carried]).toEqual([fridge, null]);
+  });
+
+  it("is refused while the fridge is shut", () => {
+    const session = opened();
+    takeSome(session);
+    closeFridge(session);
+    const held = session.carried;
+    expect(takeSome(session)).toBe(false);
+    expect(putOn(session)).toBe(false);
+    expect([session.fridge, session.carried]).toEqual([null, held]);
+  });
+
+  it("is refused on the way through a door", () => {
+    const session = opened();
+    takeSome(session);
+    closeFridge(session);
+    approach(session, "exit");
+    play(session, 5 * 60);
+    interact(session);
+    expect(session.destination).toBe("street");
+    expect(takeSome(session)).toBe(false);
+    expect(putOn(session)).toBe(false);
+    expect(session.carried!.grams).toBe(200);
+  });
+
+  it("keeps the shelves and the hand through the street and back", () => {
+    const session = opened();
+    takeSome(session);
+    closeFridge(session);
+    expect(walk(session, 2, 6)).toBe(true);
+    play(session, 5 * 60);
+    expect(session.carried!.grams).toBe(200);
+
+    approach(session, "exit");
+    play(session, 5 * 60);
+    interact(session);
+    arrive(session);
+    expect(session.scene).toBe(street);
+    expect(session.carried!.grams).toBe(200);
+
+    interact(session);
+    arrive(session);
+    approach(session, "fridge");
+    play(session, 5 * 60);
+    interact(session);
+    expect(grams(session)).toEqual([[300], [300]]);
+    expect(session.carried!.grams).toBe(200);
+    expect(putOn(session, "Top shelf")).toBe(true);
+    expect(grams(session)).toEqual([[500], [300]]);
+  });
+
+  it("still holds nobody and refuses other orders after a take", () => {
+    const session = opened();
+    takeSome(session);
+    const { actor } = session;
+    expect(walk(session, 2, 6)).toBe(false);
+    expect(interact(session)).toBe(false);
+    play(session, 60);
+    expect(session.actor).toBe(actor);
+  });
+});
