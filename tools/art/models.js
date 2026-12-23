@@ -33,6 +33,7 @@ export const PALETTE = {
   fridge: 0xa3aaac, liner: 0xe9ecea, lamp: 0xfff1d6, table: 0x86502d, broth: 0xb0301c,
   broth2: 0xe4cf9c, pic1: 0xd9cdb0, pic2: 0x2e6470, pic3: 0x4f7558, pot: 0x9d5a3b, soil: 0x3a2a20,
   mush: 0xd8c8ab, meat: 0xa3403a, meat2: 0xd79c8e, plate: 0xe6dfd2,
+  pallet: 0xc69c69, pallet2: 0x9c7446, card: 0xc0915c, card2: 0x9a6c3e, tape: 0xe2cf9f,
 };
 
 /**

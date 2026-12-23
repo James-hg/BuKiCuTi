@@ -1,8 +1,8 @@
 /**
  * The restaurant's inside at the game's own coordinates, roof off, in the named
- * pieces that become sprites. Footprints must match content/scenes.ts, the exit
- * must match EXIT_FRAME in renderer/kitchen.ts, and the fridge's front is where
- * the game outlines it.
+ * pieces that become sprites. Footprints must match content/scenes.ts, every
+ * piece must stay inside its boxes in PIECES of renderer/kitchen.ts, and the
+ * fridge's front is where the game outlines it.
  */
 import { lantern, PALETTE, PX_PER_UNIT, STYLE, WINDOW_EMISSION } from "./models.js";
 import { compose, rnd, Scene, turnX, turnZ } from "./scene.js";
@@ -378,10 +378,91 @@ function exit(s) {
 }
 
 /**
+ * The writing desk on cell (0,5), its back to the west wall: an order pad on a
+ * blotter and a telephone. The desktop is 36 px up, under the wall's plant.
+ */
+function desk(s) {
+  const top = 0.612;
+  const under = top - 0.045;
+  const frame = { c: "wood2" };
+  for (const x of [0.12, 0.66]) {
+    for (const y of [5.11, 5.89]) s.box(x - 0.03, y - 0.03, 0, x + 0.03, y + 0.03, under, frame, 0.012);
+  }
+  s.box(0.08, 5.06, under, 0.71, 5.94, top, { c: "cab2", spec: 0.05, rough: 0.3 }, 0.014);
+  // A drawer to each side of its front, and a rail at each end.
+  s.box(0.13, 5.11, under - 0.13, 0.67, 5.89, under, frame, 0.008);
+  for (const y of [5.16, 5.53]) {
+    s.box(0.66, y, under - 0.115, 0.69, y + 0.31, under - 0.015, { c: "cab" }, 0.008);
+    s.box(0.68, y + 0.125, under - 0.08, 0.705, y + 0.185, under - 0.05, { c: "gold", spec: 0.3 }, 0.006);
+  }
+
+  // The blotter, the pad with its red binding, and a pencil beside it.
+  s.box(0.25, 5.46, top, 0.66, 5.91, top + 0.008, { c: "trim" }, 0.004);
+  s.box(0.33, 5.54, top + 0.008, 0.58, 5.86, top + 0.024, { c: "plate" }, 0.004);
+  s.box(0.33, 5.54, top + 0.02, 0.58, 5.585, top + 0.03, { c: "awning" }, 0.003);
+  s.rod([0.62, 5.57, top + 0.018], [0.615, 5.8, top + 0.018], 0.01, 0.01, { c: "gold" });
+  s.rod([0.615, 5.8, top + 0.018], [0.614, 5.835, top + 0.018], 0.01, 0.001, { c: "ink" });
+
+  // The telephone: a sloped base, a white dial and the handset resting across it.
+  const red = { c: "awning", spec: 0.15, rough: 0.2 };
+  s.box(0.2, 5.13, top, 0.46, 5.41, top + 0.06, red, 0.025);
+  s.box(0.22, 5.15, top + 0.05, 0.37, 5.39, top + 0.09, red, 0.02);
+  s.cylinder(0.4, 5.27, top + 0.055, top + 0.068, 0.055, 0.05, { c: "plate" });
+  s.cylinder(0.4, 5.27, top + 0.06, top + 0.072, 0.02, 0.018, { c: "gold", spec: 0.3 });
+  s.rod([0.28, 5.15, top + 0.118], [0.28, 5.39, top + 0.118], 0.022, 0.022, red);
+  for (const y of [5.155, 5.385]) s.ellipsoid(0.28, y, top + 0.105, 0.048, 0.042, 0.036, red);
+}
+
+/** The pallet on cell (4,7) where deliveries land, 10 px high. */
+function pallet(s) {
+  // Three bearers under five boards.
+  for (const x of [4.08, 4.465, 4.85]) s.box(x, 7.09, 0, x + 0.07, 7.91, 0.115, { c: "pallet2" }, 0.008);
+  for (let i = 0; i < 5; i++) {
+    const y = 7.08 + i * 0.173;
+    s.box(4.08, y, 0.11, 4.92, y + 0.148, 0.17, { c: "pallet", c2: "pallet2", pat: 0 }, 0.008);
+  }
+}
+
+/** A taped carton from (x0,y0) to (x1,y1), standing on `z0` and `tall` units high. */
+function carton(s, x0, y0, x1, y1, z0, tall) {
+  const z1 = z0 + tall;
+  s.box(x0, y0, z0, x1, y1, z1, { c: "card" }, 0.012);
+  // The seam between the flaps, the tape over it and its ends down two sides.
+  const [mid, half] = [(y0 + y1) / 2, 0.035];
+  s.box(x0 + 0.004, mid - 0.004, z1 - 0.008, x1 - 0.004, mid + 0.004, z1 + 0.002, { c: "card2" }, 0.001);
+  s.box(x0 - 0.002, mid - half, z1 - 0.006, x1 + 0.002, mid + half, z1 + 0.004, { c: "tape", spec: 0.1 }, 0.001);
+  s.box(x1 - 0.006, mid - half, z1 - 0.09, x1 + 0.003, mid + half, z1, { c: "tape", spec: 0.1 }, 0.001);
+}
+
+/** The delivery: four cartons and one on top, within the pallet and 50 px high. */
+function cartons(s) {
+  const deck = 0.17;
+  carton(s, 4.13, 7.13, 4.52, 7.53, deck, 0.34);
+  carton(s, 4.55, 7.12, 4.87, 7.47, deck, 0.27);
+  carton(s, 4.14, 7.57, 4.45, 7.86, deck, 0.23);
+  carton(s, 4.47, 7.5, 4.88, 7.87, deck, 0.36);
+  carton(s, 4.5, 7.53, 4.82, 7.83, deck + 0.364, 0.29);
+}
+
+/** The pedal bin on cell (9,4), 45 px high with its teal lid. */
+function bin(s) {
+  const steel = { c: "steel", spec: 0.25, rough: 0.25 };
+  s.box(9.26, 4.28, 0, 9.74, 4.72, 0.07, { c: "ink" }, 0.02);
+  s.box(9.25, 4.27, 0.06, 9.75, 4.73, 0.65, steel, 0.06);
+  s.box(9.23, 4.25, 0.64, 9.77, 4.75, 0.71, { c: "trim", spec: 0.1, rough: 0.25 }, 0.025);
+  s.box(9.29, 4.31, 0.7, 9.71, 4.69, 0.755, { c: "door", spec: 0.1, rough: 0.25 }, 0.04);
+  // The pedal, and the rod's dark slot above it.
+  s.box(9.4, 4.72, 0.005, 9.6, 4.8, 0.04, { c: "steel2", spec: 0.3 }, 0.008);
+  s.box(9.485, 4.725, 0.07, 9.515, 4.735, 0.2, { c: "ink" }, 0.002);
+}
+
+/**
  * The whole room. `pieces` maps each sprite to its range of primitives. The
  * fridge is one of two pieces, so an open one is lit without its shut doors.
+ * The boxes come and go, so they are modelled only for their own sprite, which
+ * holds the pallet under them, and never shade the room.
  */
-export function shopModel(fridgeOpen = false) {
+export function shopModel(fridgeOpen = false, boxes = false) {
   const s = new Scene(PALETTE, STYLE);
   const pieces = {};
   const piece = (name, build) => {
@@ -395,5 +476,11 @@ export function shopModel(fridgeOpen = false) {
   piece("shop-table", () => table(s));
   piece("shop-island", () => island(s));
   piece("shop-exit", () => exit(s));
+  piece("shop-desk", () => desk(s));
+  piece(boxes ? "shop-boxes" : "shop-pallet", () => {
+    pallet(s);
+    if (boxes) cartons(s);
+  });
+  piece("shop-bin", () => bin(s));
   return { scene: s, pieces };
 }

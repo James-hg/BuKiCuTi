@@ -137,7 +137,9 @@ async function renderPart(name, primitives, crop, layerNames, tint) {
 /** The model a sprite is a piece of. */
 function modelFor(name) {
   if (name === "actor" || name === "shadow") return actorModel();
-  if (name.startsWith("shop-") || name.startsWith("fridge")) return shopModel(name === "fridge-open");
+  if (name.startsWith("shop-") || name.startsWith("fridge")) {
+    return shopModel(name === "fridge-open", name === "shop-boxes");
+  }
   return streetModel();
 }
 

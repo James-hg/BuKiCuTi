@@ -1,7 +1,7 @@
 import { Container } from "pixi.js";
 import type { ObjectId, Scene } from "../types";
 import { lit } from "./art";
-import { drawPieces, type FridgePiece } from "./kitchen";
+import { drawPieces, type CratePiece, type FridgePiece } from "./kitchen";
 import { project } from "./projection";
 
 /** The family restaurant with its roof off: flat room below depth-sorted props. */
@@ -20,6 +20,12 @@ export function drawShop(scene: Scene): Container {
 export function setFridgeOpen(shop: Container, open: boolean): void {
   const fridge = shop.getChildByLabel("props")!.getChildByLabel("fridge") as FridgePiece;
   fridge.setOpen(open);
+}
+
+/** Shows boxes on the pallet, or the bare pallet. Bare when drawn. */
+export function setCrateFull(shop: Container, full: boolean): void {
+  const crate = shop.getChildByLabel("props")!.getChildByLabel("crate") as CratePiece;
+  crate.setFull(full);
 }
 
 function requireSite(scene: Scene, id: ObjectId): void {

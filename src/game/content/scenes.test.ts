@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Cell } from "../types";
 import { findPath, isWalkable } from "../world/path";
-import { shop, shopCounter, shopIsland, shopTable, street } from "./scenes";
+import { shop, shopCounter, shopIsland, shopSpots, shopTable, street } from "./scenes";
 
 const key = ({ x, y }: Cell) => `${x},${y}`;
 const blocked = new Set(street.blocked.map(key));
@@ -64,8 +64,11 @@ describe("shop fixture", () => {
     expect(shopCounter).toEqual({ x0: 3, x1: 8, y0: 0, y1: 1 });
   });
 
-  it("blocks exactly the table, island, back counter and exit", () => {
+  it("blocks exactly the table, island, back counter, exit and three spots", () => {
     const within = (x: number, y: number) =>
+      (x === 0 && y === 5) ||
+      (x === 4 && y === 7) ||
+      (x === 9 && y === 4) ||
       (x >= 1 && x <= 2 && y >= 2 && y <= 3) ||
       (x >= 4 && x <= 5 && y >= 3 && y <= 4) ||
       (x >= 3 && x <= 8 && y <= 1) ||
@@ -75,9 +78,9 @@ describe("shop fixture", () => {
         expect([x, y, shopBlocked.has(key({ x, y }))]).toEqual([x, y, within(x, y)]);
       }
     }
-    expect(shop.blocked).toHaveLength(21);
-    expect(shopBlocked.size).toBe(21);
-    expect(shopOpen).toHaveLength(59);
+    expect(shop.blocked).toHaveLength(24);
+    expect(shopBlocked.size).toBe(24);
+    expect(shopOpen).toHaveLength(56);
   });
 
   it("lists the exit and then the fridge", () => {
@@ -92,6 +95,21 @@ describe("shop fixture", () => {
       expect(isWalkable(shop, site.cell)).toBe(false);
       expect(isWalkable(shop, site.approach)).toBe(true);
     }
+  });
+
+  it("draws three spots that it does not offer yet", () => {
+    expect(shopSpots).toEqual({
+      orders: { id: "orders", cell: { x: 0, y: 5 }, approach: { x: 0, y: 6 }, label: "Order food" },
+      crate: { id: "crate", cell: { x: 4, y: 7 }, approach: { x: 4, y: 6 }, label: "Check deliveries" },
+      bin: { id: "bin", cell: { x: 9, y: 4 }, approach: { x: 8, y: 4 }, label: "Use bin" },
+    });
+  });
+
+  it.each(Object.values(shopSpots))("stands $id on a blocked cell beside an open one it can walk to", ({ cell, approach }) => {
+    expect(isWalkable(shop, cell)).toBe(false);
+    expect(isWalkable(shop, approach)).toBe(true);
+    expect(Math.abs(cell.x - approach.x) + Math.abs(cell.y - approach.y)).toBe(1);
+    expect(findPath(shop, shop.spawn, approach)).not.toBeNull();
   });
 
   it("has a legal route from the spawn to the fridge", () => {
@@ -115,7 +133,8 @@ describe("shop fixture", () => {
       expect(Object.isFrozen(part)).toBe(true);
     }
     expect(shop.blocked.every((part) => Object.isFrozen(part))).toBe(true);
-    for (const site of shop.sites) {
+    expect(Object.isFrozen(shopSpots)).toBe(true);
+    for (const site of [...shop.sites, ...Object.values(shopSpots)]) {
       expect([site, site.cell, site.approach].every((part) => Object.isFrozen(part))).toBe(true);
     }
   });
