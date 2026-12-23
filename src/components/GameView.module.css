@@ -28,7 +28,7 @@
   display: none;
 }
 
-/* What the player has to hand, at the top left. Clicks pass through to the game. */
+/* The bar, and what is in hand under it. Clicks pass through to the game. */
 .corner {
   position: absolute;
   top: 16px;

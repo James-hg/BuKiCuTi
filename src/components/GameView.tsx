@@ -16,6 +16,7 @@ import { FridgePanel } from "./FridgePanel";
 import styles from "./GameView.module.css";
 import type { Dispatch, PanelProps } from "./panels";
 import { Prompt } from "./Prompt";
+import { StatusBar } from "./StatusBar";
 import { NO_UI, nextUi } from "./uiState";
 
 /** What is drawn for each open panel. One with no entry draws nothing. */
@@ -96,9 +97,12 @@ export function GameView() {
           />
         )}
       </div>
-      <div className={styles.corner}>
-        {ui?.hands && <CarriedItem hands={ui.hands} />}
-      </div>
+      {ui && (
+        <div className={styles.corner}>
+          <StatusBar game={ui} />
+          {ui.hands && <CarriedItem hands={ui.hands} />}
+        </div>
+      )}
       {ui && OpenPanel && <OpenPanel key={ui.panel} game={ui} dispatch={dispatch} />}
     </main>
   );
