@@ -107,6 +107,11 @@ export function FridgePanel({
       aria-labelledby={headingId}
       // Game keys listen on window and must not act behind the panel.
       onKeyDown={(event) => event.stopPropagation()}
+      // The rows move after the first click of a double click. The second must not
+      // take focus or select whatever text is there by then.
+      onMouseDown={(event) => {
+        if (event.detail > 1) event.preventDefault();
+      }}
     >
       <header className={styles.header}>
         <h2 id={headingId} className={styles.title}>
