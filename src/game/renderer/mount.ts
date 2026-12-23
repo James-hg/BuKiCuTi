@@ -1,21 +1,11 @@
 import type { Application, Container } from "pixi.js";
 import { shop, street } from "../content/scenes";
-import {
-  createSession,
-  type Command,
-  type Session,
-} from "../core/session";
-import type {
-  Actor,
-  ObjectId,
-  Point,
-  Scene,
-  SceneId,
-  Site,
-  UiSnapshot,
-} from "../types";
+import { addStarterStock } from "../content/starterStock";
+import { refuse, type Command, type Reply } from "../core/commands";
+import { Game } from "../core/game";
+import type { GameSnapshot, Panel } from "../core/snapshot";
+import type { Actor, ObjectId, Point, Scene, SceneId, Site } from "../types";
 import { toCell } from "../world/grid";
-import { nearbySite } from "../world/interaction";
 import {
   besidePanel,
   clampCamera,
@@ -38,8 +28,8 @@ import { transitionShare } from "./transition";
 const MAX_RESOLUTION = 2;
 /** How much closer the view moves in on a door on the way through it. */
 const DOOR_ZOOM = 1.6;
-/** CSS px kept clear around the fridge while its panel is open. */
-const FRIDGE_MARGIN_PX = 24;
+/** CSS px kept clear around what a panel belongs to, while it is open. */
+const PANEL_MARGIN_PX = 24;
 const prefersStill = () =>
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** Where keys such as Home and E keep their usual text-editing meaning. */
@@ -49,19 +39,19 @@ export const FORM_FIELD =
 /**
  * Starts one Pixi application inside `host` and returns its handle immediately.
  * The canvas is attached only once it is ready to show, so an empty host means
- * "still loading or failed". `onUi` gets each new scene or prompt, the fridge
- * opening or closing, and any change to what is on its shelves or in hand.
- * `dispatch` does nothing until the game is ready.
- * Neither callback runs, and nothing can be dispatched, after `dispose`.
+ * "still loading or failed". `onUi` gets the new game, and then each change to
+ * it: a command's before `dispatch` returns, so what is shown never lags behind
+ * a press. `dispatch` refuses everything until the game is ready.
+ * Neither callback runs, and everything is refused, after `dispose`.
  */
 export function mountGame(
   host: HTMLElement,
   onError: (message: string) => void,
-  onUi: (state: UiSnapshot) => void,
-): { dispose(): void; dispatch(command: Command): void } {
+  onUi: (game: GameSnapshot) => void,
+): { dispose(): void; dispatch(command: Command): Reply } {
   let disposed = false;
   let teardown: (() => void) | null = null;
-  let send: ((command: Command) => void) | null = null;
+  let send: ((command: Command) => Reply) | null = null;
 
   const release = () => {
     send = null;
@@ -96,11 +86,11 @@ export function mountGame(
     // Pixi's resizeTo only reacts to window resizes, so watch the host as well.
     const observer = new ResizeObserver(() => app.resize());
     let detachCamera = () => {};
-    let stopSession = () => {};
+    let stopGame = () => {};
     teardown = () => {
       observer.disconnect();
       detachCamera();
-      stopSession();
+      stopGame();
       app.destroy({ removeView: true }, { children: true });
     };
     // Unmounted while init was pending: an Application is only safe to destroy now.
@@ -112,7 +102,9 @@ export function mountGame(
     if (disposed) return;
 
     addBackdrop(app);
-    const session = createSession();
+    const game = new Game();
+    addStarterStock(game.kitchen);
+    const publish = publisher(game, onUi);
     const shopkeeper = actorArt.drawActor();
 
     /** Puts a scene's art on the stage, with its sites and its own cross. */
@@ -141,19 +133,18 @@ export function mountGame(
         fridge: doorArt.FRIDGE_FRAME,
       }),
     };
-    const current = () => views[session.scene.id];
+    const current = () => views[game.shopkeeper.scene.id];
     /** The site the shopkeeper stands at, with its frame and glow. */
     const spotInReach = () => {
-      const { scene, spots } = current();
-      const site = nearbySite(scene, session.actor);
-      return spots.find((spot) => spot.site === site);
+      const { site } = game.shopkeeper;
+      return current().spots.find((spot) => spot.site === site);
     };
     const isHit = ({ site, frame }: Spot, px: Point) =>
       site.id === "fridge"
         ? doorArt.isFridgeHit(site.cell, px)
         : doorArt.isDoorHit(site.cell, px, frame);
-    /** Passing through a door or looking in the fridge: the world waits. */
-    const busy = () => session.destination !== null || session.fridge !== null;
+    /** Passing through a door or looking at a panel: walking waits. */
+    const busy = () => game.destination !== null || game.panel !== null;
     const showScene = () => {
       for (const view of Object.values(views)) {
         view.world.visible = view === current();
@@ -162,25 +153,22 @@ export function mountGame(
     };
     showScene();
 
-    const publish = whenChanged(onUi);
-    const showActor = (actor: Readonly<Actor>) => {
+    /** Draws the shopkeeper where they are now, and lights what is in reach. */
+    const showActor = () => {
       const { scene, world, spots } = current();
+      const { actor, site } = game.shopkeeper;
       actorArt.placeActor(shopkeeper, actor.position);
       if (scene.id === "street") {
         streetArt.revealBehindRestaurant(world, shopkeeper, actorArt.ACTOR_BODY);
       }
-      const site = nearbySite(scene, actor);
-      const { fridge, carried } = session;
       for (const spot of spots) {
-        spot.glow.setReady(spot.site === site && !fridge);
+        spot.glow.setReady(spot.site === site && !game.panel);
       }
-      // Nothing is offered on the way through, or while the fridge is open.
-      publish({
-        scene: scene.id,
-        prompt: busy() ? null : site,
-        fridge,
-        carried,
-      });
+    };
+    /** Draws what a command or a door has changed, and tells React at once. */
+    const redraw = () => {
+      showActor();
+      publish();
     };
 
     /** The view's own move, while one is under way. */
@@ -201,7 +189,7 @@ export function mountGame(
           ? { type: "approach", id: spot.site.id }
           : { type: "walk", goal: toCell(point) };
         // Show a new order at once, so the prompt goes before the first step.
-        if (session.dispatch(command)) showActor(session.actor);
+        if (game.dispatch(command).ok) redraw();
         // The clicked spot, not the cell: a roof click picks ground behind it.
         else cue.show(px, world.scale.x);
       },
@@ -212,9 +200,9 @@ export function mountGame(
     let outdoors: Camera | null = null;
 
     const arrive = () => {
-      if (!session.dispatch({ type: "arrive" })) return;
+      if (!game.dispatch({ type: "arrive" }).ok) return;
       showScene();
-      const { scene } = session;
+      const { scene } = game.shopkeeper;
       // The street returns as it was left, held to the window as it is now.
       rig.show(
         scene.id === "street" && outdoors
@@ -223,7 +211,7 @@ export function mountGame(
       );
       // A press or drag begun in the other room must not act in this one.
       rig.dropGesture();
-      showActor(session.actor);
+      redraw();
     };
 
     const leave = () => {
@@ -232,7 +220,7 @@ export function mountGame(
       const from = rig.camera();
       if (scene.id === "street") outdoors = from;
       glow.flash();
-      showActor(session.actor); // takes the prompt down
+      redraw(); // takes the prompt down
       // Reduced motion holds the view still for the same moment, then cuts. The
       // pause keeps a double press from going in and straight back out.
       const to = prefersStill() ? from : clampCamera(
@@ -246,37 +234,42 @@ export function mountGame(
       move = { from, to, elapsed: 0, done: arrive };
     };
 
-    /** The view from before the fridge opened, until it is back in place. */
-    let beforeFridge: Camera | null = null;
+    /** What a panel's spot needs kept clear of its sheet. Null leaves the view. */
+    const panelBox = (panel: Panel | null): Box | null =>
+      panel === "fridge" ? doorArt.FRIDGE_VIEW : null;
+
+    /** The view from before a panel moved it, until it is back in place. */
+    let beforePanel: Camera | null = null;
 
     /**
-     * Where the view belongs while the fridge is open, or on the way back from
+     * Where the view belongs while such a panel is open, or on the way back from
      * it. Null at any other time.
      */
-    const fridgeView = (): Camera | null => {
-      if (!beforeFridge) return null;
+    const panelView = (): Camera | null => {
+      if (!beforePanel) return null;
       const view = app.screen;
-      const home = clampCamera(beforeFridge, current().scene, view);
-      if (!session.fridge) return home;
-      const clear = inset(besidePanel(view), FRIDGE_MARGIN_PX);
-      return reveal(home, doorArt.FRIDGE_VIEW, clear, view);
+      const home = clampCamera(beforePanel, current().scene, view);
+      const box = panelBox(game.panel);
+      if (!box) return home;
+      const clear = inset(besidePanel(view), PANEL_MARGIN_PX);
+      return reveal(home, box, clear, view);
     };
 
     /** The view for a window that has just changed size. */
     const resettle = (camera: Camera): Camera => {
-      const goal = fridgeView();
+      const goal = panelView();
       if (!goal) return clampCamera(camera, current().scene, app.screen);
       if (!move) return goal;
       move = { ...move, to: goal };
       return camera;
     };
 
-    /** Takes the view to `fridgeView`, at once with reduced motion. */
-    const followFridge = () => {
+    /** Takes the view to `panelView`, at once with reduced motion. */
+    const followPanel = () => {
       const done = () => {
-        if (!session.fridge) beforeFridge = null;
+        if (!game.panel) beforePanel = null;
       };
-      const to = fridgeView()!;
+      const to = panelView()!;
       if (prefersStill()) {
         move = null;
         rig.show(to);
@@ -284,21 +277,25 @@ export function mountGame(
       } else move = { from: rig.camera(), to, elapsed: 0, done };
     };
 
-    const openFridge = () => {
-      shopArt.setFridgeOpen(views.shop.world, true);
+    /** The fridge's doors stand as the game has them. */
+    const showDoors = () =>
+      shopArt.setFridgeOpen(views.shop.world, game.kitchen.fridge.doorOpen);
+
+    const openPanel = () => {
+      showDoors();
       // Opened again on the way back: the first view is still the one to keep.
-      beforeFridge ??= rig.camera();
+      if (panelBox(game.panel)) beforePanel ??= rig.camera();
       spotInReach()!.glow.flash();
       // A press begun before the panel must not act after it.
       rig.dropGesture();
-      showActor(session.actor);
-      followFridge();
+      redraw();
+      if (beforePanel) followPanel();
     };
 
-    const closeFridge = () => {
-      shopArt.setFridgeOpen(views.shop.world, false);
-      showActor(session.actor);
-      followFridge();
+    const closePanel = () => {
+      showDoors();
+      redraw();
+      if (beforePanel) followPanel();
     };
 
     app.canvas.style.display = "block";
@@ -307,11 +304,14 @@ export function mountGame(
 
     send = (command) => {
       // `arrive` is this renderer's own, sent when the move through a door ends.
-      if (command.type === "arrive" || !session.dispatch(command)) return;
-      if (command.type === "closeFridge") closeFridge();
-      else if (command.type === "interact" && session.fridge) openFridge();
-      else if (command.type === "interact") leave();
-      else showActor(session.actor);
+      if (command.type === "arrive") return refuse("notNow");
+      const reply = game.dispatch(command);
+      if (!reply.ok) return reply;
+      if (command.type === "closePanel") closePanel();
+      else if (command.type !== "interact") redraw();
+      else if (game.panel) openPanel();
+      else leave();
+      return reply;
     };
     const onFrame = (seconds: number) => {
       for (const { cue, spots } of Object.values(views)) {
@@ -327,7 +327,7 @@ export function mountGame(
       move = null;
       done();
     };
-    stopSession = runSession(app, session, onFrame, showActor);
+    stopGame = runGame(app, game, onFrame, showActor, publish);
   };
 
   start().catch((error: unknown) => {
@@ -343,7 +343,7 @@ export function mountGame(
       release();
     },
     dispatch(command) {
-      send?.(command);
+      return send?.(command) ?? refuse("notNow");
     },
   };
 }
@@ -380,48 +380,50 @@ const inset = ({ left, top, right, bottom }: Box, by: number): Box => ({
   bottom: bottom - by,
 });
 
-/** Passes on only the snapshots that differ from the last in some field. */
-export function whenChanged(
-  onUi: (state: UiSnapshot) => void,
-): (state: UiSnapshot) => void {
-  let sent: UiSnapshot | null = null;
-  return (state) => {
-    if (
-      sent?.scene === state.scene &&
-      sent.prompt === state.prompt &&
-      sent.fridge === state.fridge &&
-      sent.carried === state.carried
-    )
-      return;
-    sent = state;
-    onUi(state);
+/** Each call passes on a snapshot, if the game has changed since the last one. */
+export function publisher(
+  game: Pick<Game, "changes" | "snapshot">,
+  onUi: (game: GameSnapshot) => void,
+): () => void {
+  let passed: number | null = null;
+  return () => {
+    if (game.changes === passed) return;
+    passed = game.changes;
+    onUi(game.snapshot());
   };
 }
 
 /**
- * Runs `session` on Pixi's ticker, its only clock. `onFrame` gets every frame's
- * seconds and `onActor` each change of the actor. A hidden page stops time.
- * Returns the disposer.
+ * Runs `game` on Pixi's ticker, its only clock. `onFrame` gets every frame's
+ * seconds, `draw` runs on each new actor and `publish` once a frame. A hidden
+ * page stops time. Returns the disposer.
  */
-function runSession(
+function runGame(
   app: Application,
-  session: Session,
+  game: Game,
   onFrame: (seconds: number) => void,
-  onActor: (actor: Readonly<Actor>) => void,
+  draw: () => void,
+  publish: () => void,
 ): () => void {
-  let shown = session.actor;
-  onActor(shown);
+  let drawn: Readonly<Actor> | null = null;
+  const show = () => {
+    if (game.shopkeeper.actor !== drawn) {
+      drawn = game.shopkeeper.actor;
+      draw();
+    }
+    publish();
+  };
+  show();
 
   const step = () => {
+    // Pixi holds a frame to 0.1 s at most, so a stall slows the game down.
     const seconds = app.ticker.deltaMS / 1000;
-    session.tick(seconds);
+    game.tick(seconds);
     onFrame(seconds);
-    if (session.actor === shown) return;
-    shown = session.actor;
-    onActor(shown);
+    show();
   };
 
-  // Restarting the ticker times from now, so the hidden gap is never walked.
+  // Restarting the ticker times from now, so the hidden gap never passes.
   const onVisibility = () => {
     if (document.hidden) app.ticker.stop();
     else app.ticker.start();

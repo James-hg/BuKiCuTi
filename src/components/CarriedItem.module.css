@@ -1,8 +1,6 @@
+/* GameView places it, and lets clicks through. */
 .chip {
-  position: absolute;
-  top: 16px;
-  left: 16px;
-  max-width: calc(100% - 32px);
+  max-width: 100%;
   padding: 8px 14px;
   border: 2px solid var(--pine);
   border-radius: 6px;
@@ -10,5 +8,4 @@
   color: var(--pine);
   font-weight: 600;
   overflow-wrap: anywhere;
-  pointer-events: none;
 }

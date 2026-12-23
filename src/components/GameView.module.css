@@ -28,6 +28,19 @@
   display: none;
 }
 
+/* What the player has to hand, at the top left. Clicks pass through to the game. */
+.corner {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: calc(100% - 32px);
+  pointer-events: none;
+}
+
 .title {
   font-family: Georgia, "Times New Roman", serif;
   font-size: 3rem;

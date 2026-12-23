@@ -1,6 +1,3 @@
-import type { FridgeView } from "./content/fridge";
-import type { Carried } from "./core/stock";
-
 /**
  * Shared domain shapes. Point values are world tiles unless a name says pixels.
  * Coordinates grow east (x) and south (y). No Pixi types belong here.
@@ -23,13 +20,3 @@ export type Scene = {
 
 /** `route` holds the cells still to visit, nearest first. */
 export type Actor = { position: Point; route: readonly Cell[] };
-
-/** What the DOM controls show. Sent only when one of these changes. */
-export type UiSnapshot = Readonly<{
-  scene: SceneId;
-  prompt: Site | null;
-  /** What the open fridge holds, or null while it is shut. */
-  fridge: FridgeView | null;
-  /** What is in hand, or null with empty hands. */
-  carried: Carried | null;
-}>;

@@ -14,9 +14,9 @@ export type Box = Readonly<{
 }>;
 
 /**
- * What the fridge panel covers: this many CSS px at the right, or this share of
- * the height at the bottom in a view narrower than `sheetBelow`.
- * FridgePanel.module.css sets the same numbers.
+ * What a panel covers: this many CSS px at the right, or this share of the
+ * height at the bottom in a view narrower than `sheetBelow`. Sheet.module.css
+ * sets the same numbers.
  */
 const PANEL = { width: 340, sheetBelow: 700, sheetShare: 0.7 };
 

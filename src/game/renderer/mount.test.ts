@@ -1,37 +1,61 @@
 import { describe, expect, it, vi } from "vitest";
-import { starterFridge } from "../content/fridge";
-import { shop } from "../content/scenes";
-import type { UiSnapshot } from "../types";
-import { whenChanged } from "./mount";
+import { Game } from "../core/game";
+import type { GameSnapshot } from "../core/snapshot";
+import { mountGame, publisher } from "./mount";
 
-const [exit, fridge] = shop.sites;
-const base: UiSnapshot = {
-  scene: "shop",
-  prompt: null,
-  fridge: null,
-  carried: null,
-};
-const mushrooms = { lotId: "mushroom-01", label: "Mushrooms", grams: 200 };
+describe("publisher", () => {
+  const watched = () => {
+    const game = new Game();
+    const onUi = vi.fn<(game: GameSnapshot) => void>();
+    const publish = publisher(game, onUi);
+    publish();
+    return { game, onUi, publish };
+  };
 
-describe("whenChanged", () => {
-  it.each<[string, UiSnapshot]>([
-    ["the scene", { ...base, scene: "street" }],
-    ["the prompt", { ...base, prompt: exit }],
-    ["the fridge", { ...base, fridge: starterFridge }],
-    ["what is carried", { ...base, carried: mushrooms }],
-  ])("passes on a change of %s alone, both ways", (_, changed) => {
-    const onUi = vi.fn();
-    const publish = whenChanged(onUi);
-    for (const state of [base, changed, base]) publish(state);
-    expect(onUi.mock.calls).toEqual([[base], [changed], [base]]);
+  it("passes on the new game, then nothing until it changes", () => {
+    const { game, onUi, publish } = watched();
+    publish();
+    game.tick(0.1);
+    publish();
+    expect(onUi.mock.calls).toEqual([[game.snapshot()]]);
   });
 
-  it("drops a snapshot with nothing new in it", () => {
-    const onUi = vi.fn();
-    const publish = whenChanged(onUi);
-    const state = { ...base, prompt: fridge };
-    publish(state);
-    publish({ ...state });
+  it("passes on a command's change on the next call", () => {
+    const { game, onUi, publish } = watched();
+    game.dispatch({ type: "walk", goal: { x: 8, y: 7 } });
+    publish();
+    expect(onUi).toHaveBeenCalledTimes(2);
+  });
+
+  it("passes on each game minute, once", () => {
+    const { game, onUi, publish } = watched();
+    // Just over a second, which is two game minutes.
+    for (let i = 0; i < 61; i++) {
+      game.tick(1 / 60);
+      publish();
+    }
+    expect(onUi.mock.calls.map(([snapshot]) => snapshot.now)).toEqual([420, 421, 422]);
+  });
+
+  it("says nothing of a refused command", () => {
+    const { game, onUi, publish } = watched();
+    expect(game.dispatch({ type: "interact" }).ok).toBe(false);
+    publish();
     expect(onUi).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("mountGame", () => {
+  it("refuses every command before the game is ready, and after dispose", async () => {
+    const [onError, onUi] = [vi.fn(), vi.fn()];
+    // Nothing is loaded yet, so the host is not touched.
+    const game = mountGame({} as HTMLElement, onError, onUi);
+    const refused = { ok: false, reason: "notNow" };
+    expect(game.dispatch({ type: "walk", goal: { x: 8, y: 7 } })).toEqual(refused);
+    game.dispose();
+    expect(game.dispatch({ type: "interact" })).toEqual(refused);
+    await vi.dynamicImportSettled();
+    expect(game.dispatch({ type: "interact" })).toEqual(refused);
+    expect([onError.mock.calls, onUi.mock.calls]).toEqual([[], []]);
   });
 });
