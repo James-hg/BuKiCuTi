@@ -1,0 +1,42 @@
+/* What is inside the bin's sheet. The sheet is Sheet.module.css. */
+.hand {
+  margin-top: 8px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.hand:empty {
+  margin-top: 0;
+}
+
+.throw {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 16px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--pine);
+  color: var(--paper);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.throw:focus-visible {
+  outline: 3px solid var(--terracotta);
+  outline-offset: 2px;
+}
+
+.fresh {
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.note {
+  margin-top: 16px;
+}

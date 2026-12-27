@@ -1,12 +1,13 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
-import { foods } from "../game/content/foods";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { Command } from "../game/core/commands";
 import type { GameSnapshot, StorageView } from "../game/core/snapshot";
+import { conditionOf, type Portion } from "../game/kitchen/food";
 import { carrying } from "./CarriedItem";
 import { weight } from "./format";
 import { ignoreHeldEnter } from "./keys";
+import { lotName, lotOrigin } from "./lotText";
 import type { Dispatch, PanelProps } from "./panels";
 import styles from "./StorageList.module.css";
 
@@ -23,29 +24,43 @@ export const startingGrams = (left: number) => Math.min(FIRST_G, left);
 export const steppedGrams = (grams: number, by: -1 | 1, left: number) =>
   Math.min(left, Math.max(Math.min(STEP_G, left), grams + by * STEP_G));
 
+/**
+ * Why the food in hand cannot go into `storage`, or null if it can. The game
+ * refuses such a put by itself: this is what the player is told beforehand.
+ */
+export function shortOfRoom(
+  { grams, limitGrams }: StorageView,
+  hands: Portion,
+): string | null {
+  if (limitGrams === null || grams + hands.grams <= limitGrams) return null;
+  return `Needs ${weight(hands.grams)}, ${weight(limitGrams - grams)} free.`;
+}
+
 type Move = Extract<Command, { type: "take" | "put" }>;
 
 /**
  * Asks the game to move food, and says what the list does next: the button to
- * focus, and what to announce once the hands are empty. Null when the game
- * refuses, and then nothing on the sheet is to change. `game` is the snapshot
- * from before the move.
+ * focus, and what to announce once the hands are empty. Null when nothing moved,
+ * and then nothing on the sheet is to change. A put there is no room for is not
+ * even asked for. `game` is the snapshot from before the move.
  */
 export function moveFood(
   game: GameSnapshot,
   dispatch: Dispatch,
   command: Move,
 ): Readonly<{ focus: string; said: string }> | null {
+  if (command.type === "take") {
+    return dispatch(command).ok ? { focus: putKey(command.from), said: "" } : null;
+  }
+  const to = [...game.fridge.shelves, game.crate].find(({ id }) => id === command.to);
+  if (to && game.hands && shortOfRoom(to, game.hands)) return null;
   if (!dispatch(command).ok) return null;
-  if (command.type === "take") return { focus: putKey(command.from), said: "" };
   // Accepted, so there was food in hand, and it went to a shelf or the crate.
   const { lot, grams } = game.hands!;
-  const { id, name } = [...game.fridge.shelves, game.crate].find(
-    (storage) => storage.id === command.to,
-  )!;
+  const { id, name } = to!;
   return {
     focus: takeKey(rowKey(id, lot.id)),
-    said: `Put ${weight(grams)} of ${foods[lot.foodId].name} ${id === game.crate.id ? "in" : "on"} ${name}`,
+    said: `Put ${weight(grams)} of ${lotName(lot)} ${id === game.crate.id ? "in" : "on"} ${name}`,
   };
 }
 
@@ -78,6 +93,8 @@ export function StorageList({
   const own = useListMemory();
   const { picking, setPicking, putAway, setPutAway } = memory ?? own;
   const listRef = useRef<HTMLElement>(null);
+  /** Sets this list's text ids apart from another's: a lot can be in two. */
+  const id = useId();
   /** The `data-focus` of the button to focus once the food has moved. */
   const focusNext = useRef<string | null>(null);
 
@@ -100,14 +117,30 @@ export function StorageList({
     focusNext.current = next.focus;
   };
 
+  const short = hands && shortOfRoom(storage, hands);
+
   return (
     <section ref={listRef}>
       <h3 className={styles.heading}>{storage.name}</h3>
+      {storage.limitGrams !== null ? (
+        <p className={styles.holds}>
+          {`${weight(storage.grams)} of ${weight(storage.limitGrams)}`}
+        </p>
+      ) : (
+        storage.contents.length > 0 && (
+          <p className={styles.holds}>{weight(storage.grams)}</p>
+        )
+      )}
       {storage.contents.length ? (
         <ul className={styles.lots}>
-          {storage.contents.map(({ lot, grams: left }) => {
+          {storage.contents.map((portion) => {
+            const { lot, grams: left } = portion;
             const row = rowKey(storage.id, lot.id);
-            const name = foods[lot.foodId].name;
+            const name = lotName(lot);
+            const condition = conditionOf(portion);
+            const conditionId = `${id}${lot.id}-condition`;
+            const originId = `${id}${lot.id}-origin`;
+            const about = `${conditionId} ${originId}`;
             const blocked = hands !== null && hands.lot.id !== lot.id;
             const grams =
               !blocked && picking?.row === row
@@ -116,34 +149,66 @@ export function StorageList({
             const step = (by: -1 | 1) =>
               setPicking({ row, grams: steppedGrams(grams!, by, left) });
             const what = `${name}, ${weight(left)}, from ${storage.name}`;
+            const least = grams !== null && steppedGrams(grams, -1, left) === grams;
+            const most = grams !== null && steppedGrams(grams, 1, left) === grams;
+            const limit = most ? "All there is" : least ? "Smallest amount" : null;
+            const limitId = `${id}${lot.id}-limit`;
             return (
               <li key={row} className={styles.lot}>
-                <span className={styles.name}>{name}</span>
+                <span className={styles.name}>
+                  {name}
+                  <span
+                    id={conditionId}
+                    className={styles.condition}
+                    data-condition={condition}
+                  >
+                    {condition}
+                  </span>
+                </span>
                 <span className={styles.amount}>{weight(left)}</span>
+                <p id={originId} className={styles.origin}>
+                  {lotOrigin(lot, game.now)}
+                </p>
                 {blocked ? (
                   <p className={styles.why}>
                     You are holding another lot. Put it back first.
                   </p>
                 ) : (
-                  <button
-                    type="button"
-                    className={styles.action}
-                    data-focus={takeKey(row)}
-                    aria-expanded={grams !== null}
-                    aria-label={
-                      grams === null ? `Take ${what}` : `Cancel taking ${what}`
-                    }
-                    onClick={() =>
-                      setPicking(
-                        grams === null
-                          ? { row, grams: startingGrams(left) }
-                          : null,
-                      )
-                    }
-                    onKeyDown={ignoreHeldEnter}
-                  >
-                    {grams === null ? "Take" : "Cancel"}
-                  </button>
+                  <div className={styles.actions}>
+                    <button
+                      type="button"
+                      className={styles.action}
+                      data-focus={takeKey(row)}
+                      aria-expanded={grams !== null}
+                      aria-label={
+                        grams === null ? `Take ${what}` : `Cancel taking ${what}`
+                      }
+                      aria-describedby={about}
+                      onClick={() =>
+                        setPicking(
+                          grams === null
+                            ? { row, grams: startingGrams(left) }
+                            : null,
+                        )
+                      }
+                      onKeyDown={ignoreHeldEnter}
+                    >
+                      {grams === null ? "Take" : "Cancel"}
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.action}
+                      aria-label={`Take all of ${what}`}
+                      aria-describedby={about}
+                      onClick={(event) => {
+                        if (event.detail < 2)
+                          move({ type: "take", from: storage.id, lotId: lot.id, grams: left });
+                      }}
+                      onKeyDown={ignoreHeldEnter}
+                    >
+                      Take all
+                    </button>
+                  </div>
                 )}
                 {grams !== null && (
                   <div className={styles.picker}>
@@ -152,7 +217,8 @@ export function StorageList({
                       type="button"
                       className={styles.step}
                       aria-label={`${weight(STEP_G)} less`}
-                      aria-disabled={steppedGrams(grams, -1, left) === grams}
+                      aria-disabled={least}
+                      aria-describedby={least ? limitId : undefined}
                       onClick={() => step(-1)}
                       onKeyDown={ignoreHeldEnter}
                     >
@@ -163,7 +229,8 @@ export function StorageList({
                       type="button"
                       className={styles.step}
                       aria-label={`${weight(STEP_G)} more`}
-                      aria-disabled={steppedGrams(grams, 1, left) === grams}
+                      aria-disabled={most}
+                      aria-describedby={most ? limitId : undefined}
                       onClick={() => step(1)}
                       onKeyDown={ignoreHeldEnter}
                     >
@@ -181,6 +248,11 @@ export function StorageList({
                     >
                       {`Take ${weight(grams)}`}
                     </button>
+                    {limit && (
+                      <p id={limitId} className={styles.limit}>
+                        {limit}
+                      </p>
+                    )}
                   </div>
                 )}
               </li>
@@ -191,18 +263,28 @@ export function StorageList({
         <p className={styles.empty}>Empty</p>
       )}
       {hands && (
-        <button
-          type="button"
-          className={styles.put}
-          data-focus={putKey(storage.id)}
-          aria-label={`Put back here, ${storage.name}`}
-          onClick={(event) => {
-            if (event.detail < 2) move({ type: "put", to: storage.id });
-          }}
-          onKeyDown={ignoreHeldEnter}
-        >
-          Put back here
-        </button>
+        <>
+          <button
+            type="button"
+            className={styles.put}
+            data-focus={putKey(storage.id)}
+            aria-label={`Put back here, ${storage.name}`}
+            // Not `disabled` when there is no room: it could not be reached to ask why.
+            aria-disabled={short !== null}
+            aria-describedby={short ? `${id}short` : undefined}
+            onClick={(event) => {
+              if (event.detail < 2) move({ type: "put", to: storage.id });
+            }}
+            onKeyDown={ignoreHeldEnter}
+          >
+            Put back here
+          </button>
+          {short && (
+            <p id={`${id}short`} className={styles.why}>
+              {short}
+            </p>
+          )}
+        </>
       )}
       {!memory && (
         <p className={styles.unseen} role="status">

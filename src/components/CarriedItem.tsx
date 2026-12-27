@@ -1,11 +1,11 @@
-import { foods } from "../game/content/foods";
-import type { Portion } from "../game/kitchen/food";
+import { conditionOf, type Portion } from "../game/kitchen/food";
 import { weight } from "./format";
+import { lotName } from "./lotText";
 import styles from "./CarriedItem.module.css";
 
 /** What is in hand, in words. */
-export const carrying = ({ lot, grams }: Portion): string =>
-  `Carrying ${foods[lot.foodId].name} · ${weight(grams)}`;
+export const carrying = (hands: Portion): string =>
+  `Carrying ${lotName(hands.lot)} · ${weight(hands.grams)} · ${conditionOf(hands)}`;
 
 /** What is in hand, at the top of the view. Clicks pass through to the game. */
 export function CarriedItem({ hands }: { hands: Portion }) {

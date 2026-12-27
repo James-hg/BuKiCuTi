@@ -6,6 +6,57 @@
   margin-top: 8px;
 }
 
+.dial {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.turn {
+  width: 44px;
+  min-height: 44px;
+  border: 2px solid var(--pine);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--pine);
+  font: inherit;
+  font-size: 1.25rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.turn:focus-visible {
+  outline: 3px solid var(--terracotta);
+  outline-offset: 2px;
+}
+
+.turn[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.target {
+  min-width: 6.5em;
+  text-align: center;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.limit,
+.advice {
+  font-size: 0.875rem;
+}
+
+.limit {
+  font-style: italic;
+}
+
+.advice {
+  margin-top: 4px;
+}
+
 .hand {
   margin-top: 8px;
   font-weight: 600;

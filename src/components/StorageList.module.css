@@ -7,6 +7,13 @@
   font-size: 1.125rem;
 }
 
+/* How full it is. */
+.holds {
+  padding-top: 4px;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
 .lots {
   list-style: none;
 }
@@ -22,7 +29,27 @@
 .name {
   flex: 1 1 0;
   min-width: 0;
+  font-weight: 600;
   overflow-wrap: anywhere;
+}
+
+/* The word says it. The colour only helps to find it: all three are 4.5:1 or better on paper. */
+.condition {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 0 6px;
+  border: 1px solid currentcolor;
+  border-radius: 4px;
+  font-size: 0.875rem;
+}
+
+.condition[data-condition="Fair"] {
+  color: #7a4f00;
+}
+
+.condition[data-condition="Spoiled"] {
+  border-width: 2px;
+  color: var(--terracotta);
 }
 
 .amount {
@@ -64,9 +91,24 @@
 }
 
 /* Under the row it belongs to. */
+.origin,
+.actions,
 .why,
 .picker {
   flex-basis: 100%;
+}
+
+.origin {
+  margin-top: -4px;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 .why {
@@ -87,7 +129,16 @@
   font-size: 1.25rem;
 }
 
-.step[aria-disabled="true"] {
+/* What minus or plus has run into. */
+.limit {
+  flex-basis: 100%;
+  text-align: right;
+  font-size: 0.875rem;
+  font-style: italic;
+}
+
+.step[aria-disabled="true"],
+.put[aria-disabled="true"] {
   opacity: 0.4;
   cursor: default;
 }
@@ -108,6 +159,10 @@
   width: 100%;
   margin-top: 8px;
   border-style: dashed;
+}
+
+.put + .why {
+  padding-top: 4px;
 }
 
 /* Heard, not seen: the chip at the top of the view shows what is in hand. */
