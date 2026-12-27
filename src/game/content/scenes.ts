@@ -1,4 +1,4 @@
-import type { Cell, Scene } from "../types";
+import type { Cell, Scene, Site } from "../types";
 
 /** An inclusive cell range. Art and collision share these. */
 export type Footprint = Readonly<{ x0: number; x1: number; y0: number; y1: number }>;
@@ -41,6 +41,30 @@ export const street: Scene = Object.freeze({
 /** The door's own cell. It is blocked, and left through from the spawn. */
 const shopExit = cell(2, 7);
 
+/** The spots drawn in the shop. Those not in `shop.sites` cannot be used yet. */
+export const shopSpots: Readonly<Record<"orders" | "crate" | "bin", Site>> = Object.freeze({
+  /** The writing desk, against the left wall. */
+  orders: Object.freeze({
+    id: "orders" as const,
+    cell: cell(0, 5),
+    approach: cell(0, 6),
+    label: "Order food",
+  }),
+  /** The delivery corner, by the door. */
+  crate: Object.freeze({
+    id: "crate" as const,
+    cell: cell(4, 7),
+    approach: cell(4, 6),
+    label: "Check deliveries",
+  }),
+  bin: Object.freeze({
+    id: "bin" as const,
+    cell: cell(9, 4),
+    approach: cell(8, 4),
+    label: "Use bin",
+  }),
+});
+
 /** The family restaurant, seen with its roof off. */
 export const shop: Scene = Object.freeze({
   id: "shop",
@@ -51,6 +75,9 @@ export const shop: Scene = Object.freeze({
     ...cells(shopTable),
     ...cells(shopIsland),
     shopExit,
+    shopSpots.orders.cell,
+    shopSpots.crate.cell,
+    shopSpots.bin.cell,
   ]),
   sites: Object.freeze([
     Object.freeze({

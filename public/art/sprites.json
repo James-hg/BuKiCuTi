@@ -17,6 +17,10 @@
     "fridge-open": { "crop": [266, 126, 166, 140], "layers": ["base", "sun"] },
     "shop-table": { "crop": [-104, 66, 112, 84], "layers": ["base", "sun"] },
     "shop-island": { "crop": [-44, 140, 184, 122], "layers": ["base", "sun"] },
-    "shop-exit": { "crop": [-278, 170, 46, 96], "layers": ["base", "sun", "glow"] }
+    "shop-exit": { "crop": [-278, 170, 46, 96], "layers": ["base", "sun", "glow"] },
+    "shop-desk": { "crop": [-288, 72, 88, 92], "layers": ["base", "sun"] },
+    "shop-pallet": { "crop": [-190, 250, 92, 64], "layers": ["base", "sun"] },
+    "shop-boxes": { "crop": [-190, 212, 92, 102], "layers": ["base", "sun"] },
+    "shop-bin": { "crop": [208, 272, 62, 82], "layers": ["base", "sun"] }
   }
 }
