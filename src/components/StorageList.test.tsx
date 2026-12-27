@@ -1,3 +1,4 @@
+import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { addStarterStock } from "../game/content/starterStock";
@@ -269,6 +270,46 @@ describe("Take all", () => {
     const html = list(game, "top");
     expect(html).toContain(">Empty<");
     expect(html).toContain('data-focus="put top"');
+  });
+});
+
+describe("pressing Take all", () => {
+  type Element = ReactElement<Record<string, unknown>>;
+  const elements = (node: unknown): Element[] => {
+    if (Array.isArray(node)) return node.flatMap(elements);
+    if (!isValidElement(node)) return [];
+    const element = node as Element;
+    return [element, ...elements(element.props.children)];
+  };
+
+  /** Clicks the top shelf's own button. `detail` counts clicks in a row. */
+  function press(game: Game, detail: number) {
+    const snapshot = game.snapshot();
+    let tree: ReactNode;
+    const Probe = () => {
+      tree = StorageList({
+        game: snapshot,
+        dispatch: (command) => game.dispatch(command),
+        storage: snapshot.fridge.shelves[0],
+      });
+      return tree;
+    };
+    renderToStaticMarkup(<Probe />);
+    const name = "Take all of Mushrooms, 500 g, from Top shelf";
+    const button = elements(tree).find(({ props }) => props["aria-label"] === name)!;
+    (button.props.onClick as (event: { detail: number }) => void)({ detail });
+  }
+
+  it("asks for every gram, not the first amount offered", () => {
+    const game = open();
+    press(game, 1);
+    expect(game.snapshot().hands?.grams).toBe(500);
+  });
+
+  it("ignores the second click of a double click", () => {
+    const game = open();
+    press(game, 2);
+    expect(game.snapshot().hands).toBeNull();
   });
 });
 
