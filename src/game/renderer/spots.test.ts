@@ -1,10 +1,12 @@
-import { Container } from "pixi.js";
+import { Container, Polygon, type Graphics } from "pixi.js";
 import { describe, expect, it } from "vitest";
+import figure from "../../../public/art/figure.json";
+import table from "../../../public/art/sprites.json";
 import { shop, shopSpots } from "../content/scenes";
 import { cellCenter } from "../world/grid";
 import type { Point } from "../types";
 import { loadFakeArt } from "./art.fake";
-import { createDoorGlow, doorOutline, FRIDGE_FRAME, isDoorHit, isFridgeHit } from "./door";
+import { createGlow, FRIDGE_FRAME, isDoorHit, isFridgeHit } from "./door";
 import { raised } from "./ink";
 import { EXIT_FRAME } from "./kitchen";
 import { project } from "./projection";
@@ -109,42 +111,92 @@ describe("tapping a spot", () => {
   });
 });
 
+/** The main box of each piece: without the telephone, the boxes or the pedal. */
+const MAIN = {
+  orders: { x: [0.08, 0.71], y: [5.06, 5.94], height: 38 },
+  crate: { x: [4.08, 4.92], y: [7.08, 7.92], height: 10 },
+  bin: { x: [9.23, 9.77], y: [4.25, 4.75], height: 45 },
+} as const;
+
+const boxCorners = (id: (typeof ids)[number]) => {
+  const { x, y, height } = MAIN[id];
+  return x.flatMap((west) => y.flatMap((north) => [at(west, north), at(west, north, height)]));
+};
+
+const shapeOf = (points: readonly Point[]) => new Polygon(points.flatMap(({ x, y }) => [x, y]));
+
+/** Every px of the painted shopkeeper, from their feet. */
+const PAINTED = figure.flatMap((row, y) =>
+  [...row].flatMap((mark, x) =>
+    mark === "#" ? [{ x: table.sprites.actor.crop[0] + x + 0.5, y: table.sprites.actor.crop[1] + y + 0.5 }] : [],
+  ),
+);
+/** How far the outline's widest stroke reaches from its path. */
+const STROKE = 3;
+const AROUND = [
+  [0, 0],
+  [STROKE, 0],
+  [-STROKE, 0],
+  [0, STROKE],
+  [0, -STROKE],
+] as const;
+
 describe("a spot's outline", () => {
-  it.each([
-    ["orders", 0.08, 0.71, 5.94, 36],
-    ["crate", 4.08, 4.92, 7.92, 10],
-    ["bin", 9.25, 9.75, 4.73, 42],
-  ] as const)("traces the south face of %s", (id, west, east, south, height) => {
-    const corners = [at(west, south), at(east, south), at(east, south, height), at(west, south, height)];
-    doorOutline(shopSpots[id].cell, SPOT_ART[id].frame).forEach((point, i) => {
-      expect(point.x).toBeCloseTo(corners[i].x);
-      expect(point.y).toBeCloseTo(corners[i].y);
-    });
+  it.each(ids)("goes round the whole main box of %s, and no further", (id) => {
+    const corners = boxCorners(id);
+    const { outline } = SPOT_ART[id];
+    // Every turn of the outline is a corner of the box,
+    for (const turn of outline) {
+      expect(corners.some(({ x, y }) => Math.hypot(x - turn.x, y - turn.y) < 0.001)).toBe(true);
+    }
+    // and no corner is left outside it.
+    const middle = {
+      x: corners.reduce((sum, { x }) => sum + x, 0) / corners.length,
+      y: corners.reduce((sum, { y }) => sum + y, 0) / corners.length,
+    };
+    const shape = shapeOf(outline);
+    for (const { x, y } of corners) {
+      expect(shape.contains(x + (middle.x - x) * 0.01, y + (middle.y - y) * 0.01)).toBe(true);
+    }
   });
 
-  it.each([false, true])("lights up over its art and clear of whoever stands at it, boxes: %s", (full) => {
+  it.each([false, true])("lights up over its art and never across whoever stands at it, boxes: %s", (full) => {
     for (const [id, label] of [["orders", "desk"], ["crate", "crate"], ["bin", "bin"]] as const) {
       const art = drawShop(shop);
       setCrateFull(art, full);
-      const { cell, approach } = shopSpots[id];
-      const { frame } = SPOT_ART[id];
-      const glow = createDoorGlow(cell, frame);
-      const figure = new Container({ label: "figure" });
-      const feet = project(cellCenter(approach));
-      figure.zIndex = feet.y;
+      const glow = createGlow(SPOT_ART[id].outline);
+      const standing = new Container({ label: "figure" });
+      const feet = project(cellCenter(shopSpots[id].approach));
+      standing.zIndex = feet.y;
       addToStreet(art, glow.art);
-      addToStreet(art, figure);
+      addToStreet(art, standing);
       const props = art.getChildByLabel("props")!;
       props.sortChildren();
       const order = props.children.map((child) => child.label);
       expect(order.indexOf("door-glow")).toBeGreaterThan(order.indexOf(label));
-      // Drawn after the figure or not, it stays off them: the figure is 28 px wide.
-      const outline = doorOutline(cell, frame);
-      const clear =
-        figure.zIndex > glow.art.zIndex ||
-        outline.every(({ x }) => Math.abs(x - feet.x) > 14 + 3);
-      expect([id, clear]).toEqual([id, true]);
+      // Either the shopkeeper is drawn over it, or it keeps off their paint.
+      const shape = shapeOf(SPOT_ART[id].outline);
+      const under = order.indexOf("door-glow") < order.indexOf("figure");
+      const across = PAINTED.some(({ x, y }) =>
+        AROUND.some(([right, down]) => shape.contains(feet.x + x + right, feet.y + y + down)),
+      );
+      expect([id, under || !across]).toEqual([id, true]);
     }
+  });
+
+  it.each(ids)("is drawn along that path round %s, and not filled", (id) => {
+    const { art, setReady } = createGlow(SPOT_ART[id].outline);
+    setReady(true);
+    const drawn = art.getChildByLabel("outline") as Graphics;
+    const turns = SPOT_ART[id].outline;
+    turns.forEach((turn, i) => {
+      const next = turns[(i + 1) % turns.length];
+      expect(drawn.containsPoint(turn)).toBe(true);
+      expect(drawn.containsPoint({ x: (turn.x + next.x) / 2, y: (turn.y + next.y) / 2 })).toBe(true);
+    });
+    const middleX = turns.reduce((sum, { x }) => sum + x, 0) / turns.length;
+    const middleY = turns.reduce((sum, { y }) => sum + y, 0) / turns.length;
+    expect(drawn.containsPoint({ x: middleX, y: middleY })).toBe(false);
   });
 
   it("is nothing like the fridge's, which stays as it was", () => {
@@ -176,8 +228,8 @@ describe("a spot's view", () => {
   it("cannot be changed", () => {
     expect(Object.isFrozen(SPOT_ART)).toBe(true);
     for (const id of ids) {
-      const { frame, view } = SPOT_ART[id];
-      expect([SPOT_ART[id], frame, view].every((part) => Object.isFrozen(part))).toBe(true);
+      const { outline, view } = SPOT_ART[id];
+      expect([SPOT_ART[id], outline, view, ...outline].every((part) => Object.isFrozen(part))).toBe(true);
     }
   });
 });

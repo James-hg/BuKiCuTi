@@ -92,5 +92,6 @@ export const shop: Scene = Object.freeze({
       approach: cell(8, 2),
       label: "Inspect fridge",
     }),
+    shopSpots.orders,
   ]),
 });

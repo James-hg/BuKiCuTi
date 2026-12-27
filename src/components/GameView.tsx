@@ -14,6 +14,7 @@ import { mountGame } from "@/game/renderer/mount";
 import { CarriedItem } from "./CarriedItem";
 import { FridgePanel } from "./FridgePanel";
 import styles from "./GameView.module.css";
+import { OrderPanel } from "./OrderPanel";
 import type { Dispatch, PanelProps } from "./panels";
 import { Prompt } from "./Prompt";
 import { StatusBar } from "./StatusBar";
@@ -22,6 +23,7 @@ import { NO_UI, nextUi } from "./uiState";
 /** What is drawn for each open panel. One with no entry draws nothing. */
 const PANELS: Partial<Record<Panel, ComponentType<PanelProps>>> = {
   fridge: FridgePanel,
+  orders: OrderPanel,
 };
 
 /**

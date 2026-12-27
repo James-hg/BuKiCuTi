@@ -6,6 +6,7 @@ import { isWalkable } from "../world/path";
 import { loadFakeArt } from "./art.fake";
 import {
   createDoorGlow,
+  createGlow,
   doorMiddle,
   doorOutline,
   FLASH_SECONDS,
@@ -140,6 +141,28 @@ describe("createDoorGlow", () => {
     expect(order.indexOf(made.art.label)).toBeLessThan(order.indexOf("figure"));
     // The see-through effect fades every "building-" prop.
     expect(made.art.label.startsWith("building-")).toBe(false);
+  });
+});
+
+describe("createGlow", () => {
+  const triangle = [
+    { x: 0, y: 10 },
+    { x: 40, y: 10 },
+    { x: 20, y: 50 },
+  ];
+
+  it("sorts just over the lowest point of its shape, unless told", () => {
+    expect(createGlow(triangle).art.zIndex).toBe(51);
+    expect(createGlow(triangle, 7).art.zIndex).toBe(7);
+  });
+
+  it("lights the whole shape in a flash", () => {
+    const { art, flash } = createGlow(triangle);
+    flash();
+    const fill = art.getChildByLabel("flash") as Graphics;
+    expect(fill.visible).toBe(true);
+    expect(fill.containsPoint({ x: 20, y: 30 })).toBe(true);
+    expect(fill.containsPoint({ x: 2, y: 45 })).toBe(false);
   });
 });
 

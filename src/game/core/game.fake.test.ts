@@ -12,9 +12,8 @@ describe("the furnished shop", () => {
   });
 
   it("adds only the spots the shop does not offer yet", () => {
-    // As after S2-005, which puts the desk into shop.sites.
-    const withDesk = { ...shop, sites: [...shop.sites, shopSpots.orders] };
-    expect(ids(furnish(withDesk).sites)).toEqual(["exit", "fridge", "orders", "crate", "bin"]);
+    // S2-005 put the desk into shop.sites.
+    expect(ids(furnish(shop).sites)).toEqual(["exit", "fridge", "orders", "crate", "bin"]);
     expect(ids(furnish(furnishedShop).sites)).toEqual(ids(furnishedShop.sites));
   });
 });
