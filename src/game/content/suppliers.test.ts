@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { STARTING_CASH_CENTS, suppliers } from "./suppliers";
+import { foods } from "./foods";
+import { suppliers } from "./suppliers";
 
 /** Every object reachable from `value`, itself included. */
 function objectsIn(value: unknown): object[] {
@@ -13,7 +14,7 @@ describe("suppliers", () => {
       name,
       quality,
       leadMinutes,
-      offers: offers.map(({ label, grams, priceCents }) => [label, grams, priceCents]),
+      offers: offers.map(({ foodId, grams, priceCents }) => [foods[foodId].name, grams, priceCents]),
     }));
     expect(table).toEqual([
       {
@@ -49,9 +50,5 @@ describe("suppliers", () => {
     // The list, two suppliers, two offer lists and six offers.
     expect(objects).toHaveLength(11);
     expect(objects.every((object) => Object.isFrozen(object))).toBe(true);
-  });
-
-  it("start the player with $40.00", () => {
-    expect(STARTING_CASH_CENTS).toBe(4000);
   });
 });

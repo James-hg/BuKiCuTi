@@ -62,7 +62,7 @@ export function mountGame(
 
   const start = async () => {
     // All load on demand so Pixi stays out of server rendering.
-    const [pixi, streetArt, shopArt, actorArt, doorArt, kitchen, cues] =
+    const [pixi, streetArt, shopArt, actorArt, doorArt, kitchen, spotArt, cues] =
       await Promise.all([
         import("pixi.js"),
         import("./street"),
@@ -70,6 +70,7 @@ export function mountGame(
         import("./actor"),
         import("./door"),
         import("./kitchen"),
+        import("./spots"),
         import("./cue"),
       ]);
     if (disposed) return;
@@ -106,6 +107,9 @@ export function mountGame(
     addStarterStock(game.kitchen);
     const publish = publisher(game, onUi);
     const shopkeeper = actorArt.drawActor();
+    /** The furniture that is a site, unlike the doors and the fridge. */
+    const isPiece = (id: ObjectId): id is keyof typeof spotArt.SPOT_ART =>
+      id in spotArt.SPOT_ART;
 
     /** Puts a scene's art on the stage, with its sites and its own cross. */
     const makeView = (
@@ -115,9 +119,18 @@ export function mountGame(
     ): View => {
       const spots = scene.sites.map((site): Spot => {
         const frame = frames[site.id];
-        const glow = doorArt.createDoorGlow(site.cell, frame);
+        const piece = isPiece(site.id) ? spotArt.SPOT_ART[site.id] : null;
+        const glow = piece
+          ? doorArt.createGlow(piece.outline)
+          : doorArt.createDoorGlow(site.cell, frame);
+        const isHit = (px: Point) => {
+          if (piece) return piece.isHit(px);
+          return site.id === "fridge"
+            ? doorArt.isFridgeHit(site.cell, px)
+            : doorArt.isDoorHit(site.cell, px, frame);
+        };
         streetArt.addToStreet(world, glow.art);
-        return { site, frame, glow };
+        return { site, frame, isHit, glow };
       });
       // Added after the terrain and props, so it draws over them and pans along.
       const cue = cues.createRejectCue();
@@ -139,10 +152,6 @@ export function mountGame(
       const { site } = game.shopkeeper;
       return current().spots.find((spot) => spot.site === site);
     };
-    const isHit = ({ site, frame }: Spot, px: Point) =>
-      site.id === "fridge"
-        ? doorArt.isFridgeHit(site.cell, px)
-        : doorArt.isDoorHit(site.cell, px, frame);
     /** Passing through a door or looking at a panel: walking waits. */
     const busy = () => game.destination !== null || game.panel !== null;
     const showScene = () => {
@@ -184,7 +193,7 @@ export function mountGame(
         const { spots, cue, world } = current();
         const px = project(point);
         // Sites stand upright, so test their painted shapes before the ground.
-        const spot = spots.find((candidate) => isHit(candidate, px));
+        const spot = spots.find((candidate) => candidate.isHit(px));
         const command: Command = spot
           ? { type: "approach", id: spot.site.id }
           : { type: "walk", goal: toCell(point) };
@@ -235,8 +244,10 @@ export function mountGame(
     };
 
     /** What a panel's spot needs kept clear of its sheet. Null leaves the view. */
-    const panelBox = (panel: Panel | null): Box | null =>
-      panel === "fridge" ? doorArt.FRIDGE_VIEW : null;
+    const panelBox = (panel: Panel | null): Box | null => {
+      if (!panel) return null;
+      return panel === "fridge" ? doorArt.FRIDGE_VIEW : spotArt.SPOT_ART[panel].view;
+    };
 
     /** The view from before a panel moved it, until it is back in place. */
     let beforePanel: Camera | null = null;
@@ -364,11 +375,13 @@ type Move = Readonly<{
   done: () => void;
 }>;
 
-/** A site and how it lights up. */
+/** A site, how it is tapped and how it lights up. */
 type Spot = Readonly<{
   site: Site;
-  /** Where its front is painted, when not in the wall as the street's door is. */
+  /** A door's painted front, when not in the wall as the street's door is. */
   frame: DoorFrame | undefined;
+  /** Whether a tap, in projected px, landed on its paint. */
+  isHit(px: Point): boolean;
   glow: DoorGlow;
 }>;
 

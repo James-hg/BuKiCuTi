@@ -1,202 +1,273 @@
 "use client";
 
-import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
-import type { Supplier } from "../game/content/suppliers";
-import { quote, type Basket } from "../game/trade/purchase";
+import { useId, useRef, useState } from "react";
+import { foods } from "../game/content/foods";
+import { suppliers } from "../game/content/suppliers";
+import type { GameSnapshot } from "../game/core/snapshot";
+import { orderState, type Order } from "../game/trade/orderBook";
+import { quote, type Basket } from "../game/trade/quote";
+import { dollars, duration, weight, when } from "./format";
 import { ignoreHeldEnter } from "./keys";
+import type { Dispatch, PanelProps } from "./panels";
+import { Sheet } from "./Sheet";
 import styles from "./OrderPanel.module.css";
 
-const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
-const dollars = (cents: number) => money.format(cents / 100);
-const weight = (grams: number) => (grams < 1000 ? `${grams} g` : `${grams / 1000} kg`);
-const wait = (minutes: number) => (minutes % 60 ? `${minutes} min` : `${minutes / 60} h`);
+/** What the player has filled in, and what became of the last order sent from it. */
+export type OrderForm = Readonly<{
+  supplierId: string;
+  basket: Basket;
+  /** Where in `game.orders` the order just placed is, or that the game said no. */
+  sent: number | "refused" | null;
+}>;
+
+/** A form with nothing in it. */
+export const emptyForm = (supplierId: string): OrderForm => ({
+  supplierId,
+  basket: {},
+  sent: null,
+});
+
+const supplierOf = (id: string) => suppliers.find((each) => each.id === id)!;
+
+const totalOf = ({ supplierId, basket }: OrderForm) =>
+  quote(supplierOf(supplierId), basket)?.totalCents ?? 0;
+
+/** Why the basket cannot be sent, or "" if it can. */
+function holdUp(totalCents: number, cashCents: number): string {
+  if (totalCents === 0) return "Add packs to place an order.";
+  return totalCents > cashCents
+    ? `${dollars(totalCents - cashCents)} more than you have`
+    : "";
+}
+
+/** The form with one pack fewer or more. The same form at either end. */
+function stepPacks(form: OrderForm, offerId: string, by: -1 | 1): OrderForm {
+  const basket = { ...form.basket, [offerId]: (form.basket[offerId] ?? 0) + by };
+  return quote(supplierOf(form.supplierId), basket)
+    ? { ...form, basket, sent: null }
+    : form;
+}
 
 /**
- * The order sheet as a modal, shown as soon as it mounts. `onPlace` asks for an
- * order; the basket empties once `cashCents` shows it was charged. `onClose`
- * runs once when the player closes the sheet, and never because it unmounted.
+ * Asks the game for what is in the basket, and says what the form holds next.
+ * `game` is the snapshot from before. Nothing is sent while something holds the
+ * basket up, and a refused basket stays.
  */
-export function OrderPanel({
-  suppliers,
-  cashCents,
-  onPlace,
-  onClose,
-}: {
-  suppliers: readonly Supplier[];
-  cashCents: number;
-  onPlace: (supplierId: string, basket: Basket) => void;
-  onClose: () => void;
-}) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
+function sendOrder(
+  game: GameSnapshot,
+  dispatch: Dispatch,
+  form: OrderForm,
+): OrderForm {
+  if (holdUp(totalOf(form), game.cashCents)) return form;
+  const { supplierId, basket } = form;
+  return dispatch({ type: "placeOrder", supplierId, basket }).ok
+    ? { ...emptyForm(supplierId), sent: game.orders.length }
+    : { ...form, sent: "refused" };
+}
+
+/** What the sheet says above Place order. */
+function statusOf(game: GameSnapshot, form: OrderForm): string {
+  if (form.sent === "refused") return "The order was not placed.";
+  const placed = form.sent === null ? undefined : game.orders[form.sent];
+  if (!placed) return holdUp(totalOf(form), game.cashCents);
+  // Told as of when it was placed, so the words stay the same past midnight.
+  const { supplierId, placedAt, arrivesAt } = placed;
+  return `Order placed. ${supplierOf(supplierId).name} arrives ${when(placedAt, arrivesAt)}.`;
+}
+
+/** Still to be checked in: those on the way, soonest first, then those at the door. */
+function coming(orders: readonly Order[], now: number): readonly Order[] {
+  const atDoor = (order: Order) => Number(orderState(order, now) === "atDoor");
+  return orders
+    .filter((order) => orderState(order, now) !== "received")
+    .sort((a, b) => atDoor(a) - atDoor(b) || a.arrivesAt - b.arrivesAt);
+}
+
+/** The order sheet: choose a supplier and packs, and see what is coming. */
+export function OrderPanel({ game, dispatch }: PanelProps) {
+  const [form, setForm] = useState(() => emptyForm(suppliers[0].id));
+  // Only what arrives after this is news.
+  const [openedAt] = useState(game.now);
+  return (
+    <OrderSheet
+      game={game}
+      dispatch={dispatch}
+      form={form}
+      onForm={setForm}
+      openedAt={openedAt}
+    />
+  );
+}
+
+/** The sheet for one state of the form, apart so that tests can show any of them. */
+export function OrderSheet({
+  game,
+  dispatch,
+  form,
+  onForm,
+  openedAt,
+}: PanelProps &
+  Readonly<{
+    form: OrderForm;
+    onForm: (form: OrderForm) => void;
+    openedAt: number;
+  }>) {
   const firstRef = useRef<HTMLInputElement>(null);
-  const headingId = useId();
   const reasonId = useId();
   const groupName = useId();
-  // The latest `onClose`, without reopening the dialog when it changes.
-  const closed = useEffectEvent(() => onClose());
-
-  const [chosen, setChosen] = useState(suppliers[0].id);
-  const [filled, setFilled] = useState<{ basket: Basket; cashCents: number }>({
-    basket: {},
-    cashCents,
-  });
-  // A change of cash empties the basket, before anything shows the old one.
-  if (filled.cashCents !== cashCents) setFilled({ basket: {}, cashCents });
-  const fill = (basket: Basket) => setFilled({ basket, cashCents });
-
-  const supplier = suppliers.find((each) => each.id === chosen) ?? suppliers[0];
-  const basket = filled.basket;
-  const total = quote(supplier, basket)?.totalCents ?? 0;
-  const reason =
-    total === 0
-      ? "Add packs to place an order."
-      : total > cashCents
-        ? `${dollars(total - cashCents)} more than you have`
-        : "";
-
-  useEffect(() => {
-    const dialog = dialogRef.current!;
-    // Strict Mode closes and reopens the dialog while the first "close" is
-    // still queued. Only a dialog that is really shut counts.
-    const onShut = () => {
-      if (!dialog.open) closed();
-    };
-    dialog.addEventListener("close", onShut);
-    dialog.showModal();
-    firstRef.current!.focus();
-    return () => {
-      dialog.removeEventListener("close", onShut);
-      dialog.close();
-    };
-  }, []);
+  const supplier = supplierOf(form.supplierId);
+  const total = totalOf(form);
+  const orders = coming(game.orders, game.now);
 
   return (
-    <dialog
-      ref={dialogRef}
-      className={styles.panel}
-      aria-labelledby={headingId}
-      // Game keys listen on window and must not act behind the panel.
-      onKeyDown={(event) => event.stopPropagation()}
-    >
-      <header className={styles.header}>
-        <h2 id={headingId} className={styles.title}>
-          Order ingredients
-        </h2>
-      </header>
-      <div className={styles.body}>
-        <fieldset className={styles.suppliers}>
-          <legend className={styles.heading}>Supplier</legend>
-          {suppliers.map((each, index) => (
-            <label key={each.id} className={styles.supplier}>
-              <input
-                ref={index === 0 ? firstRef : undefined}
-                type="radio"
-                name={groupName}
-                value={each.id}
-                checked={each.id === supplier.id}
-                // Offers differ between suppliers, so the basket starts again.
-                onChange={() => {
-                  setChosen(each.id);
-                  fill({});
-                }}
-              />
-              <span>
-                <span className={styles.supplierName}>{each.name}</span>
-                <span>{`${each.quality} · Arrives in ${wait(each.leadMinutes)}`}</span>
-              </span>
-            </label>
-          ))}
-        </fieldset>
-        <h3 className={styles.heading}>Offers</h3>
-        <ul className={styles.offers}>
-          {supplier.offers.map((offer) => {
-            const packs = basket[offer.id] ?? 0;
-            const name = `${offer.label}, ${weight(offer.grams)}`;
-            // Spent buttons stay focusable: focus lost to the page would let
-            // keys reach the game behind the sheet.
-            const step = (by: number) => {
-              const next = packs + by;
-              const wanted = { ...basket, [offer.id]: next };
-              if (quote(supplier, wanted)) fill(wanted);
-            };
-            return (
-              <li key={offer.id} className={styles.offer}>
-                <p className={styles.details}>
-                  <span className={styles.name}>{name}</span>
-                  <span>{dollars(offer.priceCents)}</span>
-                  <span className={styles.unit}>
-                    {`${dollars((offer.priceCents * 100) / offer.grams)} per 100 g`}
-                  </span>
-                </p>
-                <div className={styles.stepper} role="group" aria-label={`Packs of ${name}`}>
-                  <button
-                    type="button"
-                    className={styles.step}
-                    aria-label={`One fewer: ${name}`}
-                    aria-disabled={packs === 0}
-                    onClick={() => step(-1)}
-                    onKeyDown={ignoreHeldEnter}
-                  >
-                    −
-                  </button>
-                  <output className={styles.count}>{packs}</output>
-                  <button
-                    type="button"
-                    className={styles.step}
-                    aria-label={`One more: ${name}`}
-                    aria-disabled={quote(supplier, { [offer.id]: packs + 1 }) === null}
-                    onClick={() => step(1)}
-                    onKeyDown={ignoreHeldEnter}
-                  >
-                    +
-                  </button>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
-      <footer className={styles.footer}>
-        <dl className={styles.sums}>
-          <div>
-            <dt>Total</dt>
-            <dd>{dollars(total)}</dd>
-          </div>
-          <div>
-            <dt>Cash</dt>
-            <dd>{dollars(cashCents)}</dd>
-          </div>
-          <div>
-            <dt>Cash left</dt>
-            <dd>{dollars(cashCents - total)}</dd>
-          </div>
-        </dl>
-        <p id={reasonId} className={styles.reason} role="status">
-          {reason}
-        </p>
-        <div className={styles.actions}>
+    <Sheet
+      title="Order ingredients"
+      closeLabel="Close"
+      startOn={firstRef}
+      onClose={() => dispatch({ type: "closePanel" })}
+      footer={
+        <>
+          <dl className={styles.sums}>
+            <div>
+              <dt>Total</dt>
+              <dd>{dollars(total)}</dd>
+            </div>
+            <div>
+              <dt>Cash</dt>
+              <dd>{dollars(game.cashCents)}</dd>
+            </div>
+            <div>
+              <dt>Cash left</dt>
+              <dd>{dollars(game.cashCents - total)}</dd>
+            </div>
+          </dl>
+          <p id={reasonId} className={styles.reason} role="status">
+            {statusOf(game, form)}
+          </p>
           <button
             type="button"
             className={styles.place}
-            aria-disabled={reason !== ""}
+            aria-disabled={holdUp(total, game.cashCents) !== ""}
             aria-describedby={reasonId}
-            onClick={() => {
-              if (!reason) onPlace(supplier.id, basket);
+            // The second click of a double click is not a new order.
+            onClick={(event) => {
+              if (event.detail < 2) onForm(sendOrder(game, dispatch, form));
             }}
             onKeyDown={ignoreHeldEnter}
           >
             Place order
           </button>
-          <button
-            type="button"
-            className={styles.close}
-            onClick={() => dialogRef.current?.close()}
-            onKeyDown={ignoreHeldEnter}
-          >
-            Close
-          </button>
+        </>
+      }
+    >
+      <fieldset className={styles.suppliers}>
+        <legend className={styles.heading}>Supplier</legend>
+        {suppliers.map((each, index) => (
+          <label key={each.id} className={styles.supplier}>
+            <input
+              ref={index === 0 ? firstRef : undefined}
+              type="radio"
+              name={groupName}
+              value={each.id}
+              checked={each.id === supplier.id}
+              // Offers differ between suppliers, so the basket starts again.
+              onChange={() => onForm(emptyForm(each.id))}
+            />
+            <span>
+              <span className={styles.name}>{each.name}</span>
+              <span>{`${each.quality} · Arrives in ${duration(each.leadMinutes)}`}</span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      <h3 className={styles.heading}>Offers</h3>
+      <ul className={styles.offers}>
+        {supplier.offers.map((offer) => {
+          const packs = form.basket[offer.id] ?? 0;
+          const name = `${foods[offer.foodId].name}, ${weight(offer.grams)}`;
+          const most = stepPacks(form, offer.id, 1) === form;
+          const mostId = `${reasonId}-${offer.id}`;
+          return (
+            <li key={offer.id} className={styles.offer}>
+              <p className={styles.details}>
+                <span className={styles.name}>{name}</span>
+                <span>{dollars(offer.priceCents)}</span>
+                <span className={styles.small}>
+                  {`${dollars((offer.priceCents * 100) / offer.grams)} per 100 g`}
+                </span>
+              </p>
+              <div className={styles.stepper} role="group" aria-label={`Packs of ${name}`}>
+                {/* Not `disabled` at an end: focus would be lost to the page. */}
+                <button
+                  type="button"
+                  className={styles.step}
+                  aria-label={`One fewer: ${name}`}
+                  aria-disabled={packs === 0}
+                  onClick={() => onForm(stepPacks(form, offer.id, -1))}
+                  onKeyDown={ignoreHeldEnter}
+                >
+                  −
+                </button>
+                <output className={styles.count}>{packs}</output>
+                <button
+                  type="button"
+                  className={styles.step}
+                  aria-label={`One more: ${name}`}
+                  aria-disabled={most}
+                  aria-describedby={most ? mostId : undefined}
+                  onClick={() => onForm(stepPacks(form, offer.id, 1))}
+                  onKeyDown={ignoreHeldEnter}
+                >
+                  +
+                </button>
+              </div>
+              {most && (
+                <p id={mostId} className={styles.most}>
+                  That is the most in one order.
+                </p>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <section className={styles.coming}>
+        <h3 className={styles.heading}>Your orders</h3>
+        {orders.length ? (
+          <ul className={styles.orders}>
+            {orders.map((order) => (
+              <li key={order.id} className={styles.order}>
+                <p className={styles.from}>
+                  <span className={styles.name}>{supplierOf(order.supplierId).name}</span>
+                  <span>{dollars(order.totalCents)}</span>
+                </p>
+                <p className={styles.small}>
+                  {order.lines
+                    .map(({ foodId, grams }) => `${foods[foodId].name}, ${weight(grams)}`)
+                    .join(" · ")}
+                </p>
+                <p>
+                  {`${orderState(order, game.now) === "atDoor" ? "At the door since" : "Arrives"} ${when(game.now, order.arrivesAt)}`}
+                </p>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className={styles.nothing}>Nothing on the way.</p>
+        )}
+        {/* Always here, so a screen reader hears each arrival as it is added.
+            Its words never change, so it is said once. */}
+        <div className={styles.spoken} aria-live="polite">
+          {orders
+            .filter(
+              (order) => order.arrivesAt > openedAt && orderState(order, game.now) === "atDoor",
+            )
+            .map((order) => (
+              <p key={order.id}>
+                {`${supplierOf(order.supplierId).name}: at the door since ${when(order.arrivesAt, order.arrivesAt)}.`}
+              </p>
+            ))}
         </div>
-      </footer>
-    </dialog>
+      </section>
+    </Sheet>
   );
 }

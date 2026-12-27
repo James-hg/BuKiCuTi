@@ -97,12 +97,27 @@ export function createDoorGlow(
   door: Cell,
   frame: DoorFrame = DOOR_FRAME,
 ): DoorGlow {
-  const shape = flat(doorOutline(door, frame));
+  // Just in front of the door's own art. A door in a wall sorts with its wall
+  // piece, at the cell's middle. One standing on its own sorts where it is painted.
+  const { from, to, front = 0.5 } = frame;
+  const depth = project({ x: door.x + (from + to) / 2, y: door.y + front }).y + 1;
+  return createGlow(doorOutline(door, frame), depth);
+}
+
+/**
+ * An outline and a flash round any shape, given in projected px. It sorts at
+ * `depth` among the props: just over the shape's lowest point, unless told.
+ */
+export function createGlow(
+  points: readonly Point[],
+  depth = Math.max(...points.map(({ y }) => y)) + 1,
+): DoorGlow {
+  const shape = flat(points);
   // Brass between two ink edges, so it stands out from both brick and stone.
   const outline = new Graphics({ label: "outline", visible: false })
-    .poly(shape)
+    .poly(shape, true)
     .stroke({ width: 6, color: INK })
-    .poly(shape)
+    .poly(shape, true)
     .stroke({ width: 3, color: BRASS });
   const fill = new Graphics({ label: "flash", visible: false })
     .poly(shape)
@@ -110,10 +125,7 @@ export function createDoorGlow(
 
   const art = new Container({ label: "door-glow" });
   art.addChild(fill, outline);
-  // Just in front of the door's own art. A door in a wall sorts with its wall
-  // piece, at the cell's middle. One standing on its own sorts where it is painted.
-  const { from, to, front = 0.5 } = frame;
-  art.zIndex = project({ x: door.x + (from + to) / 2, y: door.y + front }).y + 1;
+  art.zIndex = depth;
   let remaining = 0;
 
   return {
