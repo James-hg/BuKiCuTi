@@ -5,7 +5,7 @@ import type { Command } from "../game/core/commands";
 import type { Game } from "../game/core/game";
 import { gameInShop, openAt } from "../game/core/game.fake";
 import { mushrooms } from "../game/kitchen/lot.fake";
-import { FridgePanel, moveFood, startingGrams, steppedGrams } from "./FridgePanel";
+import { FridgePanel, turnDial } from "./FridgePanel";
 
 // Opening, closing, focus and the amount row need a real dialog: those are
 // checked in a browser.
@@ -36,6 +36,23 @@ const takeTop = (grams: number): Extract<Command, { type: "take" }> => ({
   grams,
 });
 
+/** What the starter stock's lots say they are. */
+const origin = (bought: string) => `Harbour Produce, 7:00 AM · ${bought} for $0.00`;
+
+/** A lot of mushrooms that can be taken, as the sheet lists it. */
+const row = (left: string, about: string) => [
+  "Mushrooms",
+  "Fresh",
+  left,
+  about,
+  "Take",
+  "Take all",
+];
+
+/** The attributes of the dial's button with this name. */
+const dial = (html: string, way: "colder" | "warmer") =>
+  html.match(new RegExp(`<button[^>]*aria-label="Set the fridge 1°C ${way}"[^>]*>`))![0];
+
 describe("FridgePanel", () => {
   const html = render(open());
 
@@ -44,8 +61,10 @@ describe("FridgePanel", () => {
     expect(html).toMatch(new RegExp(`<h2 id="${labelledBy}"[^>]*>Fridge 01</h2>`));
   });
 
-  it("shows both temperatures and the open door", () => {
-    expect(texts(html, "p")[0]).toEqual(["Actual 3°C", "Target 3°C", "Door open"]);
+  it("shows both temperatures and why the open door matters", () => {
+    expect(texts(html, "p")[0]).toEqual(["Actual 3°C", "Warming: door open"]);
+    expect(texts(html, "output")).toEqual([["Target 3°C"]]);
+    expect(texts(html, "p")[1]).toEqual(["Food keeps best at 5°C or colder."]);
   });
 
   it("follows the temperature as it rises", () => {
@@ -54,36 +73,51 @@ describe("FridgePanel", () => {
     expect(texts(render(game), "p")[0][0]).toBe("Actual 3.5°C");
   });
 
-  it("lists each shelf's lots with their weight", () => {
+  it("lists each shelf's lots with their weight, condition and origin", () => {
     expect(texts(html, "h3").flat()).toEqual(["Top shelf", "Lower shelf"]);
     expect(texts(html, "li")).toEqual([
-      ["Mushrooms", "500 g", "Take"],
-      ["Mushrooms", "300 g", "Take"],
+      row("500 g", origin("500 g")),
+      row("300 g", origin("300 g")),
     ]);
+  });
+
+  it("says how full each shelf is", () => {
+    expect(html).toContain(">500 g of 3 kg<");
+    expect(html).toContain(">300 g of 3 kg<");
   });
 
   it("keeps two lots of the same food as two rows", () => {
     const game = open();
     game.kitchen.fridge.shelves[0].add(mushrooms(1250, 0, { id: "lot-2" }));
-    expect(texts(render(game), "li")).toEqual([
-      ["Mushrooms", "500 g", "Take"],
-      ["Mushrooms", "1.25 kg", "Take"],
-      ["Mushrooms", "300 g", "Take"],
+    expect(texts(render(game), "li").map((lot) => lot[2])).toEqual([
+      "500 g",
+      "1.25 kg",
+      "300 g",
     ]);
   });
 
   it("says Empty for a shelf with nothing on it, with no list", () => {
     const bare = render(open({ stocked: false }));
-    expect(texts(bare, "p").slice(2)).toEqual([["Empty"], ["Empty"]]);
+    expect(bare.match(/>Empty</g)).toHaveLength(2);
+    expect(bare.match(/>0 g of 3 kg</g)).toHaveLength(2);
     expect(bare).not.toContain("<ul");
     expect(html).not.toContain("Empty");
   });
 
-  it("offers to take each lot, naming it, and to close the door", () => {
-    expect(texts(html, "button")).toEqual([["Take"], ["Take"], ["Close door"]]);
+  it("offers to take each lot or all of it, naming it, and to close the door", () => {
+    expect(texts(html, "button")).toEqual([
+      ["−"],
+      ["+"],
+      ["Take"],
+      ["Take all"],
+      ["Take"],
+      ["Take all"],
+      ["Close door"],
+    ]);
     expect(html).toContain('aria-label="Take Mushrooms, 500 g, from Top shelf"');
-    expect(html).toContain('aria-label="Take Mushrooms, 300 g, from Lower shelf"');
-    expect(html.match(/<button type="button"/g)).toHaveLength(3);
+    expect(html).toContain('aria-label="Take all of Mushrooms, 300 g, from Lower shelf"');
+    expect(html.match(/<button type="button"/g)).toHaveLength(7);
+    expect(html).not.toContain("disabled=\"true");
   });
 
   it("says nothing of the hand, and has no Put back, with empty hands", () => {
@@ -98,12 +132,17 @@ describe("FridgePanel", () => {
     const carrying = render(game);
 
     it("says what is in hand, to screen readers too", () => {
-      expect(carrying).toMatch(/<p[^>]*role="status">Carrying Mushrooms · 200 g<\/p>/);
+      expect(carrying).toMatch(
+        /<p[^>]*role="status">Carrying Mushrooms · 200 g · Fresh<\/p>/,
+      );
     });
 
     it("offers to put it back on each shelf", () => {
       expect(texts(carrying, "button")).toEqual([
+        ["−"],
+        ["+"],
         ["Take"],
+        ["Take all"],
         ["Put back here"],
         ["Put back here"],
         ["Close door"],
@@ -113,8 +152,14 @@ describe("FridgePanel", () => {
 
     it("says why another lot cannot be taken, with no button for it", () => {
       expect(texts(carrying, "li")).toEqual([
-        ["Mushrooms", "300 g", "Take"],
-        ["Mushrooms", "300 g", "You are holding another lot. Put it back first."],
+        row("300 g", origin("500 g")),
+        [
+          "Mushrooms",
+          "Fresh",
+          "300 g",
+          origin("300 g"),
+          "You are holding another lot. Put it back first.",
+        ],
       ]);
     });
 
@@ -122,8 +167,10 @@ describe("FridgePanel", () => {
       const bare = open({ stocked: false });
       bare.shopkeeper.hands = mushrooms(200);
       const html = render(bare);
-      expect(texts(html, "p").slice(2)).toEqual([["Empty"], ["Empty"]]);
+      expect(html.match(/>Empty</g)).toHaveLength(2);
       expect(texts(html, "button")).toEqual([
+        ["−"],
+        ["+"],
         ["Put back here"],
         ["Put back here"],
         ["Close door"],
@@ -132,66 +179,66 @@ describe("FridgePanel", () => {
   });
 });
 
-describe("moving food", () => {
-  /** Asks for a move as the sheet does, against the snapshot on screen. */
-  const move = (game: Game, command: Parameters<typeof moveFood>[2]) =>
-    moveFood(game.snapshot(), (asked) => game.dispatch(asked), command);
+describe("the dial", () => {
+  const press = (game: Game, by: -1 | 1) =>
+    turnDial(game.snapshot(), (command) => game.dispatch(command), by);
 
-  /** True if a button in `html` carries this focus name. */
-  const hasButton = (html: string, focus: string) =>
-    html.includes(`data-focus="${focus.replaceAll('"', "&quot;")}"`);
-
-  it("after a take, goes to that shelf's Put back here", () => {
+  /** An open fridge with its target at `targetC`. */
+  function setTo(targetC: number): Game {
     const game = open();
-    const next = move(game, takeTop(200))!;
-    expect(next).toEqual({ focus: "put top", said: "" });
-    expect(game.snapshot().hands?.grams).toBe(200);
-    expect(hasButton(render(game), next.focus)).toBe(true);
+    game.dispatch({ type: "setFridge", targetC });
+    return game;
+  }
+
+  it("is one group with a name", () => {
+    expect(render(open())).toMatch(/<div[^>]*role="group" aria-label="Fridge temperature">/);
   });
 
-  it("after a put, goes to the lot's Take button there and says what moved", () => {
+  it("turns a degree for each of three quick presses", () => {
     const game = open();
-    move(game, takeTop(200));
-    const next = move(game, { type: "put", to: "lower" })!;
-    expect(next.said).toBe("Put 200 g of Mushrooms on Lower shelf");
-    expect(game.snapshot().hands).toBeNull();
-    expect(hasButton(render(game), next.focus)).toBe(true);
-    expect(next.focus).toContain("lower");
+    press(game, 1);
+    press(game, 1);
+    press(game, 1);
+    expect(game.snapshot().fridge.targetC).toBe(6);
+    press(game, -1);
+    expect(game.snapshot().fridge.targetC).toBe(5);
   });
 
   it.each([
-    ["too much taken", takeTop(501)],
-    ["a lot that is not there", { ...takeTop(50), lotId: "tofu-01" }],
-    ["a put with empty hands", { type: "put", to: "top" } as const],
-  ])("plans nothing and changes nothing after %s", (_, command) => {
+    [1, "colder", "warmer", "Coldest"],
+    [10, "warmer", "colder", "Warmest"],
+  ] as const)("is spent but in reach at %i°C, and says so", (targetC, spent, other, word) => {
+    const game = setTo(targetC);
+    const html = render(game);
+    expect(dial(html, spent)).toContain('aria-disabled="true"');
+    expect(dial(html, spent)).not.toMatch(/\sdisabled/);
+    expect(dial(html, other)).toContain('aria-disabled="false"');
+    const id = dial(html, spent).match(/aria-describedby="([^"]+)"/)![1];
+    expect(html).toContain(`id="${id}" class="`);
+    expect(html).toMatch(new RegExp(`id="${id}"[^>]*>${word}<`));
+    press(game, targetC === 1 ? -1 : 1);
+    expect(game.snapshot().fridge.targetC).toBe(targetC);
+  });
+
+  it("names no limit in between", () => {
+    const html = render(open());
+    expect(html).not.toContain("Coldest");
+    expect(html).not.toContain("Warmest");
+  });
+
+  it("changes the target at once while the open door still warms the fridge", () => {
     const game = open();
-    const [before, html] = [game.snapshot(), render(game)];
-    expect(move(game, command)).toBeNull();
-    expect(game.snapshot()).toEqual(before);
-    expect(render(game)).toBe(html);
-  });
-});
-
-describe("the amount to take", () => {
-  it.each([
-    [500, 200],
-    [200, 200],
-    [130, 130],
-    [30, 30],
-  ])("from %i g starts at %i g", (left, grams) => {
-    expect(startingGrams(left)).toBe(grams);
+    press(game, -1);
+    expect(game.snapshot().fridge).toMatchObject({ targetC: 2, actualC: 3 });
+    for (let i = 0; i < 5; i++) game.tick(0.5);
+    const html = render(game);
+    expect(texts(html, "p")[0]).toEqual(["Actual 3.5°C", "Warming: door open"]);
+    expect(texts(html, "output")).toEqual([["Target 2°C"]]);
   });
 
-  it.each<[number, -1 | 1, number, number]>([
-    [200, 1, 500, 250],
-    [200, -1, 500, 150],
-    [500, 1, 500, 500],
-    [50, -1, 500, 50],
-    [300, 1, 330, 330],
-    [80, -1, 330, 50],
-    [30, -1, 30, 30],
-    [30, 1, 30, 30],
-  ])("from %i g, a press of %i with %i g left gives %i g", (grams, by, left, next) => {
-    expect(steppedGrams(grams, by, left)).toBe(next);
+  it("stops saying it warms once the fridge is as warm as the room", () => {
+    const game = open();
+    game.kitchen.fridge.actualC = 20;
+    expect(texts(render(game), "p")[0]).toEqual(["Actual 20°C", "Door open"]);
   });
 });
