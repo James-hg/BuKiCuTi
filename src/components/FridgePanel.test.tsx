@@ -62,7 +62,7 @@ describe("FridgePanel", () => {
   });
 
   it("shows both temperatures and why the open door matters", () => {
-    expect(texts(html, "p")[0]).toEqual(["Actual 3°C", "Warming: the door is open"]);
+    expect(texts(html, "p")[0]).toEqual(["Actual 3°C", "Warming: door open"]);
     expect(texts(html, "output")).toEqual([["Target 3°C"]]);
     expect(texts(html, "p")[1]).toEqual(["Food keeps best at 5°C or colder."]);
   });
@@ -232,7 +232,7 @@ describe("the dial", () => {
     expect(game.snapshot().fridge).toMatchObject({ targetC: 2, actualC: 3 });
     for (let i = 0; i < 5; i++) game.tick(0.5);
     const html = render(game);
-    expect(texts(html, "p")[0]).toEqual(["Actual 3.5°C", "Warming: the door is open"]);
+    expect(texts(html, "p")[0]).toEqual(["Actual 3.5°C", "Warming: door open"]);
     expect(texts(html, "output")).toEqual([["Target 2°C"]]);
   });
 

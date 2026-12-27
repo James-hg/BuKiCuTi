@@ -184,13 +184,16 @@ export function StorageList({
                         grams === null ? `Take ${what}` : `Cancel taking ${what}`
                       }
                       aria-describedby={about}
-                      onClick={() =>
-                        setPicking(
-                          grams === null
-                            ? { row, grams: startingGrams(left) }
-                            : null,
-                        )
-                      }
+                      // After a put this button can be under the pointer, and
+                      // the second click of that double click is not meant for it.
+                      onClick={(event) => {
+                        if (event.detail < 2)
+                          setPicking(
+                            grams === null
+                              ? { row, grams: startingGrams(left) }
+                              : null,
+                          );
+                      }}
                       onKeyDown={ignoreHeldEnter}
                     >
                       {grams === null ? "Take" : "Cancel"}

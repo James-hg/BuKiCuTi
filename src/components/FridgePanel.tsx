@@ -29,7 +29,7 @@ export function FridgePanel({ game, dispatch }: PanelProps) {
   const door = !fridge.doorOpen
     ? "Door shut"
     : fridge.actualC < ROOM_C
-      ? "Warming: the door is open"
+      ? "Warming: door open"
       : "Door open";
 
   return (
