@@ -1,12 +1,28 @@
 "use client";
 
-import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useReducer,
+  useRef,
+  useState,
+  type ComponentType,
+} from "react";
+import { refuse } from "@/game/core/commands";
+import type { Panel } from "@/game/core/snapshot";
 import { mountGame } from "@/game/renderer/mount";
 import { CarriedItem } from "./CarriedItem";
 import { FridgePanel } from "./FridgePanel";
 import styles from "./GameView.module.css";
+import type { Dispatch, PanelProps } from "./panels";
 import { Prompt } from "./Prompt";
+import { StatusBar } from "./StatusBar";
 import { NO_UI, nextUi } from "./uiState";
+
+/** What is drawn for each open panel. One with no entry draws nothing. */
+const PANELS: Partial<Record<Panel, ComponentType<PanelProps>>> = {
+  fridge: FridgePanel,
+};
 
 /**
  * Hosts the game canvas. React never renders into `.host`, which belongs to
@@ -33,22 +49,26 @@ export function GameView() {
     };
   }, [attempt]);
 
-  const activate = useCallback((focused: boolean) => {
-    update({ type: "used", focused });
-    gameRef.current?.dispatch({ type: "interact" });
-  }, []);
+  const dispatch = useCallback<Dispatch>(
+    (command) => gameRef.current?.dispatch(command) ?? refuse("notNow"),
+    [],
+  );
 
-  const closeFridge = () => gameRef.current?.dispatch({ type: "closeFridge" });
-  const take = (shelf: string, lotId: string, grams: number) =>
-    gameRef.current?.dispatch({ type: "take", shelf, lotId, grams });
-  const putBack = (shelf: string) =>
-    gameRef.current?.dispatch({ type: "putBack", shelf });
+  const activate = useCallback(
+    (focused: boolean) => {
+      update({ type: "used", focused });
+      dispatch({ type: "interact" });
+    },
+    [dispatch],
+  );
 
   const retry = () => {
     setError(null);
     update({ type: "reset" });
     setAttempt((current) => current + 1);
   };
+
+  const OpenPanel = ui?.panel ? PANELS[ui.panel] : undefined;
 
   return (
     <main className={styles.root}>
@@ -77,16 +97,13 @@ export function GameView() {
           />
         )}
       </div>
-      {ui?.carried && <CarriedItem carried={ui.carried} />}
-      {ui?.fridge && (
-        <FridgePanel
-          fridge={ui.fridge}
-          carried={ui.carried}
-          onTake={take}
-          onPutBack={putBack}
-          onClose={closeFridge}
-        />
+      {ui && (
+        <div className={styles.corner}>
+          <StatusBar game={ui} />
+          {ui.hands && <CarriedItem hands={ui.hands} />}
+        </div>
       )}
+      {ui && OpenPanel && <OpenPanel key={ui.panel} game={ui} dispatch={dispatch} />}
     </main>
   );
 }

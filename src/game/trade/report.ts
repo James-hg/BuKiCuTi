@@ -31,7 +31,7 @@ export function makeReport(
     carriedGrams: hands?.grams ?? 0,
     binnedGrams: kitchen.bin.grams,
     openingCents: opening.cents,
-    spentCents: -total(rest.map(({ cents }) => cents)),
+    spentCents: total(rest.map(({ cents }) => -cents)),
     cashCents: cashbook.balanceCents,
   };
 }

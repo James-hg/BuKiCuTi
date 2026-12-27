@@ -1,15 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { starterFridge } from "../game/content/fridge";
 import { shop, street } from "../game/content/scenes";
-import type { UiSnapshot } from "../game/types";
+import { Game } from "../game/core/game";
+import type { GameSnapshot } from "../game/core/snapshot";
 import { NO_UI, nextUi, type UiAction, type UiState } from "./uiState";
 
 const [entry] = street.sites;
 const [exit, fridge] = shop.sites;
+const base = new Game().snapshot();
 
-const show = (ui: Partial<UiSnapshot>): UiAction => ({
+const show = (changed: Partial<GameSnapshot>): UiAction => ({
   type: "show",
-  ui: { scene: "shop", prompt: null, fridge: null, carried: null, ...ui },
+  ui: { ...base, scene: "shop", ...changed },
 });
 const used = (focused: boolean): UiAction => ({ type: "used", focused });
 const after = (...actions: UiAction[]): UiState => actions.reduce(nextUi, NO_UI);
@@ -20,19 +21,16 @@ describe("which prompt takes focus", () => {
   });
 
   it.each([true, false])(
-    "is the one back after the fridge, opened with focus on the prompt: %s",
+    "is the one back after a closed panel, opened with focus on the prompt: %s",
     (focused) => {
       const state = after(
         show({ prompt: fridge }),
         used(focused),
-        show({ fridge: starterFridge }),
+        show({ panel: "fridge" }),
         show({ prompt: fridge }),
       );
-      expect(state).toEqual({
-        ui: { scene: "shop", prompt: fridge, fridge: null, carried: null },
-        takeFocus: true,
-        carry: false,
-      });
+      expect(state.ui?.prompt).toBe(fridge);
+      expect([state.takeFocus, state.carry]).toEqual([true, false]);
     },
   );
 
@@ -58,7 +56,21 @@ describe("which prompt takes focus", () => {
     expect(state.takeFocus).toBe(false);
   });
 
+  // Time runs, so the same prompt comes again in newer and newer snapshots.
+  it.each([true, false])("is decided once, and newer snapshots keep it: %s", (focused) => {
+    const state = after(
+      show({ scene: "street", prompt: entry }),
+      used(focused),
+      show({ scene: "street" }),
+      show({ prompt: exit }),
+      show({ prompt: exit, now: base.now + 1 }),
+      show({ prompt: exit, now: base.now + 2 }),
+    );
+    expect(state.takeFocus).toBe(focused);
+    expect(state.ui?.now).toBe(base.now + 2);
+  });
+
   it("is forgotten when the game goes away", () => {
-    expect(after(show({ fridge: starterFridge }), { type: "reset" })).toBe(NO_UI);
+    expect(after(show({ panel: "fridge" }), { type: "reset" })).toBe(NO_UI);
   });
 });

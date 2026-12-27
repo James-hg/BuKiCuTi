@@ -1,16 +1,14 @@
 "use client";
 
-import {
-  useEffect,
-  useEffectEvent,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
-import type { FridgeView } from "../game/content/fridge";
-import type { Carried } from "../game/core/stock";
+import { useLayoutEffect, useRef, useState } from "react";
+import { foods } from "../game/content/foods";
+import type { Command } from "../game/core/commands";
+import type { GameSnapshot } from "../game/core/snapshot";
+import { carrying } from "./CarriedItem";
+import { weight } from "./format";
 import { ignoreHeldEnter } from "./keys";
+import type { Dispatch, PanelProps } from "./panels";
+import { Sheet } from "./Sheet";
 import styles from "./FridgePanel.module.css";
 
 const STEP_G = 50;
@@ -26,136 +24,102 @@ export const startingGrams = (left: number) => Math.min(FIRST_G, left);
 export const steppedGrams = (grams: number, by: -1 | 1, left: number) =>
   Math.min(left, Math.max(Math.min(STEP_G, left), grams + by * STEP_G));
 
+type Move = Extract<Command, { type: "take" | "put" }>;
+
 /**
- * The open fridge as a modal sheet, shown as soon as it mounts. `onClose` runs
- * once when the player closes it, and never because it was unmounted. `onTake`
- * and `onPutBack` ask for stock to move: the new `fridge` and `carried` show
- * that it did. `shelf` is a shelf's label.
+ * Asks the game to move food, and says what the sheet does next: the button to
+ * focus, and what to announce once the hands are empty. Null when the game
+ * refuses, and then nothing on the sheet is to change. `game` is the snapshot
+ * from before the move.
  */
-export function FridgePanel({
-  fridge,
-  carried,
-  onTake,
-  onPutBack,
-  onClose,
-}: {
-  fridge: FridgeView;
-  carried: Carried | null;
-  onTake: (shelf: string, lotId: string, grams: number) => void;
-  onPutBack: (shelf: string) => void;
-  onClose: () => void;
-}) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  const headingId = useId();
+export function moveFood(
+  game: GameSnapshot,
+  dispatch: Dispatch,
+  command: Move,
+): Readonly<{ focus: string; said: string }> | null {
+  if (!dispatch(command).ok) return null;
+  if (command.type === "take") return { focus: putKey(command.from), said: "" };
+  // Accepted, so there was food in hand and the shelf is one of the fridge's.
+  const { lot, grams } = game.hands!;
+  const shelf = game.fridge.shelves.find(({ id }) => id === command.to)!;
+  return {
+    focus: takeKey(rowKey(shelf.id, lot.id)),
+    said: `Put ${weight(grams)} of ${foods[lot.foodId].name} on ${shelf.name}`,
+  };
+}
+
+/** The open fridge. A shelf or lot is named to the game by its id. */
+export function FridgePanel({ game, dispatch }: PanelProps) {
+  const { fridge, hands } = game;
+  const listRef = useRef<HTMLDivElement>(null);
   /** The one amount row that is open. A lot can have a row on each shelf. */
   const [picking, setPicking] = useState<{ row: string; grams: number } | null>(
     null,
   );
   /** Said once the hands are empty again. */
   const [putAway, setPutAway] = useState("");
-  /** The `data-focus` of the button to focus once the stock has moved. */
+  /** The `data-focus` of the button to focus once the food has moved. */
   const focusNext = useRef<string | null>(null);
-  // The latest `onClose`, without reopening the dialog when it changes.
-  const closed = useEffectEvent(() => onClose());
-
-  useEffect(() => {
-    const dialog = dialogRef.current!;
-    // Strict Mode closes and reopens the dialog while the first "close" is
-    // still queued. Only a dialog that is really shut counts.
-    const onShut = () => {
-      if (!dialog.open) closed();
-    };
-    dialog.addEventListener("close", onShut);
-    dialog.showModal();
-    buttonRef.current!.focus();
-    return () => {
-      dialog.removeEventListener("close", onShut);
-      dialog.close();
-    };
-  }, []);
 
   // The button pressed has just gone. Move on before focus is left on the page.
   useLayoutEffect(() => {
     const wanted = focusNext.current;
     if (wanted === null) return;
     focusNext.current = null;
-    const buttons =
-      dialogRef.current!.querySelectorAll<HTMLElement>("[data-focus]");
+    const buttons = listRef.current!.querySelectorAll<HTMLElement>("[data-focus]");
     Array.from(buttons)
       .find((button) => button.dataset.focus === wanted)
       ?.focus();
-  }, [fridge, carried]);
+  }, [game]);
 
-  const takeFrom = (shelf: string, lotId: string, grams: number) => {
+  const move = (command: Move) => {
+    const next = moveFood(game, dispatch, command);
+    if (!next) return;
     setPicking(null);
-    focusNext.current = putKey(shelf);
-    onTake(shelf, lotId, grams);
-  };
-
-  const putOn = (shelf: string, { lotId, label, grams }: Carried) => {
-    setPicking(null);
-    setPutAway(`Put ${grams} g of ${label} on ${shelf}`);
-    focusNext.current = takeKey(rowKey(shelf, lotId));
-    onPutBack(shelf);
+    setPutAway(next.said);
+    focusNext.current = next.focus;
   };
 
   return (
-    <dialog
-      ref={dialogRef}
-      className={styles.panel}
-      aria-labelledby={headingId}
-      // Game keys listen on window and must not act behind the panel.
-      onKeyDown={(event) => event.stopPropagation()}
-      // The rows move after the first click of a double click. The second must not
-      // take focus or select whatever text is there by then.
-      onMouseDown={(event) => {
-        if (event.detail > 1) event.preventDefault();
-      }}
+    <Sheet
+      title={fridge.name}
+      closeLabel="Close door"
+      onClose={() => dispatch({ type: "closePanel" })}
+      header={
+        <>
+          <p className={styles.status}>
+            <span>{`Actual ${fridge.actualC}°C`}</span>
+            <span>{`Target ${fridge.targetC}°C`}</span>
+            <span>{fridge.doorOpen ? "Door open" : "Door shut"}</span>
+          </p>
+          {/* Stays in the dialog, so a screen reader hears each change. */}
+          <p className={styles.hand} role="status">
+            {hands ? carrying(hands) : putAway}
+          </p>
+        </>
+      }
     >
-      <header className={styles.header}>
-        <h2 id={headingId} className={styles.title}>
-          {fridge.name}
-        </h2>
-        <p className={styles.status}>
-          <span>{`Actual ${fridge.actualC}°C`}</span>
-          <span>{`Target ${fridge.targetC}°C`}</span>
-          <span>Door open</span>
-        </p>
-        {/* Stays in the dialog, so a screen reader hears each change. */}
-        <p className={styles.hand} role="status">
-          {carried ? `Carrying ${carried.label} · ${carried.grams} g` : putAway}
-        </p>
-      </header>
-      {/* Focusable, so the arrow keys can scroll a long list. */}
-      <div
-        className={styles.shelves}
-        role="region"
-        aria-label="Shelves"
-        tabIndex={0}
-      >
+      <div ref={listRef}>
         {fridge.shelves.map((shelf) => (
-          <section key={shelf.label}>
-            <h3 className={styles.shelf}>{shelf.label}</h3>
-            {shelf.lots.length ? (
+          <section key={shelf.id}>
+            <h3 className={styles.shelf}>{shelf.name}</h3>
+            {shelf.contents.length ? (
               <ul className={styles.lots}>
-                {shelf.lots.map((lot) => {
-                  const row = rowKey(shelf.label, lot.id);
-                  const blocked = carried !== null && carried.lotId !== lot.id;
+                {shelf.contents.map(({ lot, grams: left }) => {
+                  const row = rowKey(shelf.id, lot.id);
+                  const name = foods[lot.foodId].name;
+                  const blocked = hands !== null && hands.lot.id !== lot.id;
                   const grams =
                     !blocked && picking?.row === row
-                      ? Math.min(picking.grams, lot.grams)
+                      ? Math.min(picking.grams, left)
                       : null;
                   const step = (by: -1 | 1) =>
-                    setPicking({
-                      row,
-                      grams: steppedGrams(grams!, by, lot.grams),
-                    });
-                  const what = `${lot.label}, ${lot.grams} g, from ${shelf.label}`;
+                    setPicking({ row, grams: steppedGrams(grams!, by, left) });
+                  const what = `${name}, ${weight(left)}, from ${shelf.name}`;
                   return (
                     <li key={row} className={styles.lot}>
-                      <span className={styles.name}>{lot.label}</span>
-                      <span className={styles.amount}>{`${lot.grams} g`}</span>
+                      <span className={styles.name}>{name}</span>
+                      <span className={styles.amount}>{weight(left)}</span>
                       {blocked ? (
                         <p className={styles.why}>
                           You are holding another lot. Put it back first.
@@ -174,7 +138,7 @@ export function FridgePanel({
                           onClick={() =>
                             setPicking(
                               grams === null
-                                ? { row, grams: startingGrams(lot.grams) }
+                                ? { row, grams: startingGrams(left) }
                                 : null,
                             )
                           }
@@ -189,23 +153,19 @@ export function FridgePanel({
                           <button
                             type="button"
                             className={styles.step}
-                            aria-label={`${STEP_G} g less`}
-                            aria-disabled={
-                              steppedGrams(grams, -1, lot.grams) === grams
-                            }
+                            aria-label={`${weight(STEP_G)} less`}
+                            aria-disabled={steppedGrams(grams, -1, left) === grams}
                             onClick={() => step(-1)}
                             onKeyDown={ignoreHeldEnter}
                           >
                             −
                           </button>
-                          <output className={styles.quantity}>{`${grams} g`}</output>
+                          <output className={styles.quantity}>{weight(grams)}</output>
                           <button
                             type="button"
                             className={styles.step}
-                            aria-label={`${STEP_G} g more`}
-                            aria-disabled={
-                              steppedGrams(grams, 1, lot.grams) === grams
-                            }
+                            aria-label={`${weight(STEP_G)} more`}
+                            aria-disabled={steppedGrams(grams, 1, left) === grams}
                             onClick={() => step(1)}
                             onKeyDown={ignoreHeldEnter}
                           >
@@ -217,11 +177,11 @@ export function FridgePanel({
                             // The second click of a double click is not a new order.
                             onClick={(event) => {
                               if (event.detail < 2)
-                                takeFrom(shelf.label, lot.id, grams);
+                                move({ type: "take", from: shelf.id, lotId: lot.id, grams });
                             }}
                             onKeyDown={ignoreHeldEnter}
                           >
-                            {`Take ${grams} g`}
+                            {`Take ${weight(grams)}`}
                           </button>
                         </div>
                       )}
@@ -232,14 +192,14 @@ export function FridgePanel({
             ) : (
               <p className={styles.empty}>Empty</p>
             )}
-            {carried && (
+            {hands && (
               <button
                 type="button"
                 className={styles.put}
-                data-focus={putKey(shelf.label)}
-                aria-label={`Put back here, ${shelf.label}`}
+                data-focus={putKey(shelf.id)}
+                aria-label={`Put back here, ${shelf.name}`}
                 onClick={(event) => {
-                  if (event.detail < 2) putOn(shelf.label, carried);
+                  if (event.detail < 2) move({ type: "put", to: shelf.id });
                 }}
                 onKeyDown={ignoreHeldEnter}
               >
@@ -249,22 +209,11 @@ export function FridgePanel({
           </section>
         ))}
       </div>
-      <footer className={styles.footer}>
-        <button
-          ref={buttonRef}
-          type="button"
-          className={styles.close}
-          onClick={() => dialogRef.current?.close()}
-          onKeyDown={ignoreHeldEnter}
-        >
-          Close door
-        </button>
-      </footer>
-    </dialog>
+    </Sheet>
   );
 }
 
 /** One row of one shelf, as the lot's id alone may be on two. */
-const rowKey = (shelf: string, lotId: string) => JSON.stringify([shelf, lotId]);
+const rowKey = (shelfId: string, lotId: string) => JSON.stringify([shelfId, lotId]);
 const takeKey = (row: string) => `take ${row}`;
-const putKey = (shelf: string) => `put ${shelf}`;
+const putKey = (shelfId: string) => `put ${shelfId}`;

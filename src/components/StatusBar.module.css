@@ -1,0 +1,15 @@
+/* GameView places it, and lets clicks through. */
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  max-width: 100%;
+  padding: 8px 14px;
+  border: 2px solid var(--pine);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--pine);
+  font-weight: 600;
+  /* Every digit as wide as the next, so the bar holds still as time passes. */
+  font-variant-numeric: tabular-nums;
+}
