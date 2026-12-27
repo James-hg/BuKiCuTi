@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { shop, street } from "../content/scenes";
-import { addStarterStock } from "../content/starterStock";
 import { conditionOf } from "../kitchen/food";
+import { stockFridge } from "../kitchen/lot.fake";
 import type { ObjectId, Point } from "../types";
 import { toCell } from "../world/grid";
 import { isWalkable } from "../world/path";
@@ -207,7 +207,7 @@ function atTheFridge(): Game {
 /** The fridge open on the starter stock. */
 function atTheShelves(): Game {
   const game = atTheFridge();
-  addStarterStock(game.kitchen);
+  stockFridge(game.kitchen);
   must(game, { type: "interact" });
   return game;
 }
@@ -238,7 +238,7 @@ describe("a new game", () => {
 
   it("has its own shopkeeper and its own shelves", () => {
     const first = new Game();
-    addStarterStock(first.kitchen);
+    stockFridge(first.kitchen);
     walk(first, 8, 7);
     play(first, 60);
     const second = new Game();

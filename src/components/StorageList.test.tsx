@@ -1,11 +1,10 @@
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { addStarterStock } from "../game/content/starterStock";
 import type { Command } from "../game/core/commands";
 import type { Game } from "../game/core/game";
 import { gameInShop, openAt } from "../game/core/game.fake";
-import { mushrooms } from "../game/kitchen/lot.fake";
+import { mushrooms, stockFridge } from "../game/kitchen/lot.fake";
 import { FridgePanel } from "./FridgePanel";
 import {
   moveFood,
@@ -21,7 +20,7 @@ import {
 /** A game with the fridge open on the starter stock. */
 function open(): Game {
   const game = gameInShop();
-  addStarterStock(game.kitchen);
+  stockFridge(game.kitchen);
   openAt(game, "fridge");
   return game;
 }
