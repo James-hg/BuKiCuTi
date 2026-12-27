@@ -3,7 +3,7 @@
 const MINUTES_PER_DAY = 24 * 60;
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 
-// The report's sum of no orders is -0, which would read "-$0.00".
+// Without "|| 0", -0 would read "-$0.00".
 export const dollars = (cents: number): string => money.format(cents / 100 || 0);
 
 export const weight = (grams: number): string =>
