@@ -1,10 +1,10 @@
 import type { Portion } from "../kitchen/food";
 import type { Order } from "../trade/orderBook";
 import type { Report } from "../trade/report";
-import type { SceneId, Site } from "../types";
+import type { ObjectId, SceneId, Site } from "../types";
 
-/** The open panel. Each opens at the spot of the same name. */
-export type Panel = "fridge" | "orders" | "crate" | "bin";
+/** The open panel. Each opens at the spot of the same name. The table has none. */
+export type Panel = Exclude<ObjectId, "entry" | "exit" | "table">;
 
 export type StorageView = Readonly<{
   id: string;

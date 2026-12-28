@@ -259,7 +259,8 @@ export function mountGame(
     /** What a panel's spot needs kept clear of its sheet. Null leaves the view. */
     const panelBox = (panel: Panel | null): Box | null => {
       if (!panel) return null;
-      return panel === "fridge" ? doorArt.FRIDGE_VIEW : spotArt.SPOT_ART[panel].view;
+      if (panel === "fridge") return doorArt.FRIDGE_VIEW;
+      return isPiece(panel) ? spotArt.SPOT_ART[panel].view : null;
     };
 
     /** The view from before a panel moved it, until it is back in place. */

@@ -108,7 +108,7 @@ describe("drawShop", () => {
     const hidden = walkable.flatMap((cell) =>
       covering(cell, upper).map((label) => `${label} at ${cell.x},${cell.y}`),
     );
-    expect(walkable).toHaveLength(56);
+    expect(walkable).toHaveLength(53);
     expect(hidden).toEqual([]);
     // Guard against a vacuous pass: some furniture does stand over some legs.
     expect(walkable.some((cell) => covering(cell, ACTOR_BODY).length)).toBe(true);
