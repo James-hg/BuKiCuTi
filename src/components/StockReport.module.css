@@ -1,0 +1,105 @@
+/* The closed section at the end of the order sheet. */
+
+.report {
+  margin-top: 16px;
+  border-top: 1px dashed rgb(22 60 52 / 45%);
+}
+
+/* The padding makes it 44px high, and keeps the marker that a plain list item has. */
+.summary {
+  min-height: 44px;
+  padding-block: 10px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.summary:focus-visible {
+  outline: 3px solid var(--terracotta);
+  outline-offset: -3px;
+}
+
+.sums {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.heading {
+  margin-top: 12px;
+  font-size: 1rem;
+  font-weight: 700;
+  text-align: left;
+}
+
+.sums .heading {
+  margin-top: 0;
+  padding-top: 8px;
+}
+
+.sums th {
+  padding: 4px 12px 0 0;
+  font-weight: 400;
+  text-align: left;
+  vertical-align: top;
+}
+
+.sums td {
+  padding-top: 4px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  vertical-align: top;
+  /* A figure is never broken over two lines: the names give way. */
+  white-space: nowrap;
+}
+
+/* On its own line, so it does not squeeze the names beside it. */
+.note {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.balance,
+.wrong {
+  padding-top: 8px;
+  font-weight: 600;
+}
+
+/* A bug: it must be seen. */
+.wrong {
+  border-left: 4px solid var(--terracotta);
+  margin-top: 8px;
+  padding-block: 4px;
+  padding-left: 8px;
+  font-weight: 700;
+}
+
+.orders {
+  list-style: none;
+}
+
+.order {
+  padding-top: 8px;
+}
+
+.from {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.small {
+  font-size: 0.875rem;
+}
+
+.none {
+  padding-top: 8px;
+}

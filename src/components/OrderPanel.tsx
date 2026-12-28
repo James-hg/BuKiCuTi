@@ -10,6 +10,7 @@ import { dollars, duration, weight, when } from "./format";
 import { ignoreHeldEnter } from "./keys";
 import type { Dispatch, PanelProps } from "./panels";
 import { Sheet } from "./Sheet";
+import { StockReport } from "./StockReport";
 import styles from "./OrderPanel.module.css";
 
 /** What the player has filled in, and what became of the last order sent from it. */
@@ -268,6 +269,7 @@ export function OrderSheet({
             ))}
         </div>
       </section>
+      <StockReport game={game} />
     </Sheet>
   );
 }
