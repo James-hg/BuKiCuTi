@@ -35,13 +35,13 @@ export function isGuestHit(px: Point): boolean {
 export function drawGuest(look: GuestLook): GuestArt {
   const standing = new Container({ label: "standing" });
   // The same shadow as the shopkeeper's.
-  standing.addChild(lit("shadow"), lit(`guest-${look}` as "guest-0"));
+  standing.addChild(lit("shadow"), lit(`guest-${look}`));
 
   // Painted on the stool where it stands in the room, so moved back to the seat.
   const seated = new Container({ label: "seated", visible: false });
   const seat = project(guestPlaces.seat);
   seated.position.set(-seat.x, -seat.y);
-  seated.addChild(lit(`guest-${look}-seated` as "guest-0-seated"));
+  seated.addChild(lit(`guest-${look}-seated`));
 
   const art = new Container({ label: `guest-${look}` });
   art.addChild(standing, seated);

@@ -57,10 +57,10 @@ function guest(s, yaw, look, seated) {
         part(step + 0.028, k * 0.066, 0.03, 0.075, 0.035, 0.034, "shoe");
       }
       // Arms: down by the sides, or with the hands in the lap.
-      const shoulder = at(0, k * 0.128 * wide, 0.93 + up);
+      const shoulder = at(0, k * 0.122 * wide, 0.915 + up);
       const elbow = at(seated ? 0.015 : -0.005, k * 0.162 * wide, 0.73 + up);
       const hand = seated ? at(0.15, k * 0.07, hips + 0.085) : at(0.025, k * 0.162 * wide, 0.53);
-      joint(shoulder, [0.046, 0.046, 0.046], top);
+      joint(shoulder, [0.043, 0.043, 0.043], top);
       s.rod(shoulder, elbow, 0.043, 0.035, cloth(top));
       joint(elbow, [0.035, 0.035, 0.035], top);
       s.rod(elbow, hand, 0.034, 0.026, cloth(top));

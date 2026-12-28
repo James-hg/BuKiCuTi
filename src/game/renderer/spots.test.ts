@@ -2,7 +2,7 @@ import { Container, Polygon, type Graphics } from "pixi.js";
 import { describe, expect, it } from "vitest";
 import figure from "../../../public/art/figure.json";
 import table from "../../../public/art/sprites.json";
-import { shop, shopSpots } from "../content/scenes";
+import { serviceSpots, shop, shopSpots } from "../content/scenes";
 import { cellCenter, toCell } from "../world/grid";
 import type { Point } from "../types";
 import { loadFakeArt } from "./art.fake";
@@ -83,6 +83,61 @@ const cases = <T>(table: Record<(typeof ids)[number], [string, T][]>) =>
 const exit = shop.sites.find((site) => site.id === "exit")!;
 const fridge = shop.sites.find((site) => site.id === "fridge")!;
 
+const serviceIds = ["table", "stove", "book", "sink", "island", "sign"] as const;
+type ServiceId = (typeof serviceIds)[number];
+
+/** Points on the paint of each of the service's spots. */
+const SERVICE_PAINT: Record<ServiceId, [string, Point][]> = {
+  table: [
+    ["the tabletop", at(2.3, 3.2, 26)],
+    ["the pot on it", at(2, 3, 35)],
+    ["the west stool", at(1.21, 3, 19)],
+    ["the south stool", at(2, 3.79, 19)],
+    ["the east stool", at(2.79, 3, 19)],
+    ["a stool's leg", at(2.1, 3.89, 4)],
+    ["the foot of the table", at(2.1, 3.1, 1)],
+  ],
+  stove: [
+    ["the hob", at(7, 1.2, 30)],
+    ["the stockpot's lid", at(6.5, 1.3, 50)],
+    ["the front hotpot", at(7.1, 1.35, 39)],
+    ["the back hotpot", at(6.5, 0.55, 39)],
+    ["the oven below", at(6.5, 1.93, 15)],
+  ],
+  book: [
+    ["the left page", at(5.24, 1.45, 32)],
+    ["the right page", at(5.4, 1.45, 32)],
+    ["its foot", at(5.33, 1.68, 31)],
+  ],
+  sink: [
+    ["the basin", at(3.5, 1.1, 30)],
+    ["the tap", at(3.52, 0.5, 44)],
+    ["the cupboard below", at(3.5, 1.9, 15)],
+  ],
+  island: [
+    ["the top", at(5, 4, 28)],
+    ["a tray at the back", at(4.5, 3.6, 33)],
+    ["a tray at the front", at(5, 4.4, 33)],
+    ["the shelf below", at(4.8, 4.75, 8)],
+  ],
+  sign: [
+    ["the board", at(3.5, 7.5, 26)],
+    ["the top of the board", at(3.5, 7.5, 41)],
+    ["low on a leg", at(3.34, 7.66, 7)],
+  ],
+};
+
+/** The rest of the counter, which belongs to no spot. */
+const REST_OF_COUNTER: [string, Point][] = [
+  ["the chopping board", at(4.55, 1.2, 32)],
+  ["the knife", at(4.8, 1.3, 33)],
+  ["the mushrooms", at(4.3, 0.42, 34)],
+  ["the stack of bowls", at(5.36, 0.85, 36)],
+  ["the bottles", at(5.2, 0.35, 40)],
+  ["the chopsticks", at(5.8, 1, 44)],
+  ["the cupboards", at(4.6, 1.9, 15)],
+];
+
 /** Every projected px of the room, one in each direction. */
 function* everyPixel(): Generator<Point> {
   for (let y = -80; y <= 432; y++) {
@@ -118,6 +173,7 @@ describe("tapping a spot", () => {
     for (const px of everyPixel()) {
       const hits = [
         ...ids.filter((id) => art(id).isHit(px)),
+        ...serviceIds.filter((id) => SPOT_ART[id].isHit(px)),
         ...(isDoorHit(exit.cell, px, EXIT_FRAME) ? ["exit"] : []),
         ...(isFridgeHit(fridge.cell, px) ? ["fridge"] : []),
       ];
@@ -332,5 +388,74 @@ describe("a spot's view", () => {
       const { outline, view } = spot;
       expect([spot, outline, view, ...outline].every((part) => Object.isFrozen(part))).toBe(true);
     }
+  });
+});
+
+describe("the service's spots", () => {
+  it.each(serviceIds.flatMap((id) => SERVICE_PAINT[id].map(([where, px]) => [id, where, px] as const)))(
+    "take a tap on %s: %s",
+    (id, _, px) => {
+      expect(SPOT_ART[id].isHit(px)).toBe(true);
+    },
+  );
+
+  it.each(REST_OF_COUNTER)("leave %s to nobody", (_, px) => {
+    expect(serviceIds.filter((id) => SPOT_ART[id].isHit(px))).toEqual([]);
+  });
+
+  it.each(serviceIds)("are outlined round %s with a shape that cannot be changed", (id) => {
+    const { outline, view } = SPOT_ART[id];
+    expect(outline.length).toBeGreaterThan(3);
+    expect([SPOT_ART[id], outline, view, ...outline].every((part) => Object.isFrozen(part))).toBe(true);
+  });
+
+  /** The piece of the room each is part of. */
+  const PIECE: Record<ServiceId, string> = {
+    table: "table",
+    stove: "counter",
+    book: "counter",
+    sink: "counter",
+    island: "island",
+    sign: "sign",
+  };
+
+  it.each(serviceIds)("light %s over its art and never across whoever stands at it", (id) => {
+    const room = drawShop(shop);
+    const glow = createGlow(SPOT_ART[id].outline);
+    const standing = new Container({ label: "figure" });
+    const feet = project(cellCenter(serviceSpots[id].approach));
+    standing.zIndex = feet.y;
+    addToStreet(room, glow.art);
+    addToStreet(room, standing);
+    const props = room.getChildByLabel("props")!;
+    props.sortChildren();
+    const order = props.children.map((child) => child.label);
+    expect(order.indexOf("door-glow")).toBeGreaterThan(order.indexOf(PIECE[id]));
+    const shape = shapeOf(SPOT_ART[id].outline);
+    const under = order.indexOf("door-glow") < order.indexOf("figure");
+    const across = PAINTED.some(({ x, y }) =>
+      AROUND.some(([right, down]) => shape.contains(feet.x + x + right, feet.y + y + down)),
+    );
+    expect(under || !across).toBe(true);
+  });
+
+  it.each(serviceIds)("keep all of %s and the shopkeeper at it in view", (id) => {
+    const { left, top, right, bottom } = SPOT_ART[id].view;
+    const feet = project(cellCenter(serviceSpots[id].approach));
+    const points = [
+      ...SERVICE_PAINT[id].map(([, px]) => px),
+      ...SPOT_ART[id].outline,
+      feet,
+      { x: feet.x - 14, y: feet.y - 62 },
+      { x: feet.x + 14, y: feet.y - 62 },
+    ];
+    for (const { x, y } of points) {
+      expect(x).toBeGreaterThanOrEqual(left - 0.001);
+      expect(x).toBeLessThanOrEqual(right + 0.001);
+      expect(y).toBeGreaterThanOrEqual(top - 0.001);
+      expect(y).toBeLessThanOrEqual(bottom + 0.001);
+    }
+    expect((right - left) * (342 / 904)).toBeLessThan(390 - 48);
+    expect((bottom - top) * (342 / 904)).toBeLessThan(800 * 0.3 - 48);
   });
 });

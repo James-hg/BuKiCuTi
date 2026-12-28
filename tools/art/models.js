@@ -38,6 +38,8 @@ export const PALETTE = {
   ochre: 0xc08a2e, rust: 0xa8402f, plum: 0x73406a, umber: 0x4d392b, charcoal: 0x34333c,
   sand: 0xb59a70, greyhair: 0xaba49a, darkhair: 0x2e1a14, auburn: 0x1d1512, skin2: 0xdda883,
   skin3: 0x8a5838,
+  // What comes and goes in the shop, and the handbook.
+  paper: 0xece0c2, stock: 0xd59a3c, stain: 0x8c3a1c, cabbage: 0xb9cf8a, signgreen: 0x3c7a38,
 };
 
 /**

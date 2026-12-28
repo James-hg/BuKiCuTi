@@ -137,7 +137,7 @@ async function main() {
         await writeFile(join(out, file), bytes);
         sizes.push(`${file} ${(bytes.length / 1024).toFixed(1)} KB`);
       }
-      // A standing person's outline, one row a line, for the tests.
+      // A person's outline, one row a line, for the tests.
       const outline = name === "actor" ? "figure" : name;
       if (figure) await writeFile(join(out, `${outline}.json`), `${JSON.stringify(figure, null, 0).replaceAll('",', '",\n')}\n`);
       console.log(`${name} (${((Date.now() - started) / 1000).toFixed(1)} s): ${sizes.join(", ")}`);

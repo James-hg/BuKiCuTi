@@ -1,17 +1,37 @@
 import type { Container } from "pixi.js";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { AT, STRIDE, TYPE } from "../../../tools/art/scene.js";
 import { shopModel } from "../../../tools/art/shop.js";
-import { shop, shopCounter, shopIsland, shopSpots, shopTable, street, type Footprint } from "../content/scenes";
+import {
+  serviceSpots,
+  shop,
+  shopCounter,
+  shopIsland,
+  shopSpots,
+  shopTable,
+  street,
+  type Footprint,
+} from "../content/scenes";
 import { cellCenter, toCell } from "../world/grid";
 import { isWalkable } from "../world/path";
 import type { Cell, Point } from "../types";
 import { ACTOR_BODY, drawActor, placeActor } from "./actor";
 import { loadFakeArt } from "./art.fake";
 import { raised } from "./ink";
-import { PIECES, type Bulk, type CratePiece, type FridgePiece, type Piece } from "./kitchen";
+import { hitShape, PIECES, type Bulk, type CratePiece, type FridgePiece, type Piece } from "./kitchen";
 import { project, unproject } from "./projection";
-import { drawShop, setCrateFull, setFridgeOpen } from "./shop";
+import {
+  drawShop,
+  setCrateFull,
+  setFridgeOpen,
+  setSignOpen,
+  setStove,
+  setTable,
+  setTrays,
+  tickShop,
+  type StoveState,
+  type TableState,
+} from "./shop";
 
 // The room and the shopkeeper are sprites.
 loadFakeArt();
@@ -32,23 +52,56 @@ for (let x = 0; x < shop.size.width; x++) {
 }
 
 const oneCell = ({ x, y }: Cell): Footprint => ({ x0: x, x1: x, y0: y, y1: y });
-/** Every state the room's changing pieces can be in together. */
-const STATES = [
-  { open: false, full: false },
-  { open: false, full: true },
-  { open: true, full: false },
-  { open: true, full: true },
+type State = Readonly<{
+  open: boolean;
+  full: boolean;
+  table: TableState;
+  trays: boolean;
+  stove: StoveState;
+  sign: boolean;
+}>;
+
+/** As the room is first drawn. */
+const QUIET: State = {
+  open: false,
+  full: false,
+  table: "bare",
+  trays: false,
+  stove: { broth: false, pots: 0 },
+  sign: false,
+};
+const BUSY: State = {
+  open: false,
+  full: false,
+  table: "laid",
+  trays: true,
+  stove: { broth: true, pots: 2 },
+  sign: true,
+};
+/** Between them these show every picture of every changing piece. */
+const STATES: readonly (readonly [string, State])[] = [
+  ["quiet", QUIET],
+  ["boxes", { ...QUIET, full: true }],
+  ["fridge open", { ...QUIET, open: true }],
+  ["fridge open, boxes", { ...QUIET, open: true, full: true }],
+  ["busy", BUSY],
+  ["busy, fridge open, boxes", { ...BUSY, open: true, full: true }],
+  ["dirty table, one pot", { ...QUIET, table: "dirty", stove: { broth: false, pots: 1 } }],
 ];
-function show({ open, full }: (typeof STATES)[number]): void {
-  setFridgeOpen(art, open);
-  setCrateFull(art, full);
+function show({ open, full, table, trays, stove, sign }: State, room = art): void {
+  setFridgeOpen(room, open);
+  setCrateFull(room, full);
+  setTable(room, table);
+  setTrays(room, trays);
+  setStove(room, stove);
+  setSignOpen(room, sign);
 }
 
 /** The ground a prop belongs to: a furniture footprint, the door's cell or a spot's. */
 function footprintOf(prop: Container): Footprint {
   const { x, y } = toCell(unproject(prop.position));
   const exit = { x0: 2, x1: 2, y0: 7, y1: 7 };
-  const spots = Object.values(shopSpots).map(({ cell }) => oneCell(cell));
+  const spots = [...Object.values(shopSpots), serviceSpots.sign].map(({ cell }) => oneCell(cell));
   return [shopTable, shopIsland, shopCounter, exit, ...spots].find(
     (area) => x >= area.x0 && x <= area.x1 && y >= area.y0 && y <= area.y1,
   )!;
@@ -69,7 +122,7 @@ function covering(cell: Cell, points: readonly Point[]): string[] {
     .map((prop) => prop.label);
 }
 
-afterEach(() => show(STATES[0]));
+afterEach(() => show(QUIET));
 
 describe("drawShop", () => {
   it("keeps flat terrain apart from sortable props", () => {
@@ -80,7 +133,9 @@ describe("drawShop", () => {
 
   it("gives every prop its own label", () => {
     const labels = props.map((prop) => prop.label).sort();
-    expect(labels).toEqual(["bin", "counter", "crate", "desk", "exit", "fridge", "island", "stool", "table"]);
+    expect(labels).toEqual(
+      ["bin", "counter", "crate", "desk", "exit", "fridge", "island", "sign", "stool", "table"],
+    );
   });
 
   it("orders props by projected foot y, then by id", () => {
@@ -101,7 +156,7 @@ describe("drawShop", () => {
     }
   });
 
-  it.each(STATES)("never covers the shopkeeper's chest or head on an open cell, fridge open: $open, boxes: $full", (state) => {
+  it.each(STATES)("never covers the shopkeeper's chest or head on an open cell: %s", (_, state) => {
     show(state);
     const upper = ACTOR_BODY.filter((point) => point.y <= -39);
     expect(upper.length).toBeGreaterThan(0);
@@ -114,7 +169,7 @@ describe("drawShop", () => {
     expect(walkable.some((cell) => covering(cell, ACTOR_BODY).length)).toBe(true);
   });
 
-  it.each(STATES)("draws every prop on the correct side of a figure beside it, fridge open: $open, boxes: $full", (state) => {
+  it.each(STATES)("draws every prop on the correct side of a figure beside it: %s", (_, state) => {
     show(state);
     const body = [-14, 0, 14].flatMap((x) => [2, 20, 40, 58].map((up) => ({ x, y: -up })));
     const wrong: string[] = [];
@@ -136,9 +191,9 @@ describe("drawShop", () => {
   });
 
   // Cell centres miss the positions in between, so walk every step past the new pieces.
-  it.each(STATES)("keeps a walking figure whole and on the correct side of the new pieces, boxes: $full", (state) => {
+  it.each(STATES)("keeps a walking figure whole and on the correct side of the small pieces: %s", (_, state) => {
     show(state);
-    const added = props.filter(({ label }) => ["desk", "crate", "bin"].includes(label));
+    const added = props.filter(({ label }) => ["desk", "crate", "bin", "sign", "stool"].includes(label));
     const wrong: string[] = [];
     let overlaps = 0;
     for (const from of walkable) {
@@ -237,6 +292,182 @@ describe("setCrateFull", () => {
   });
 });
 
+/** A prop of a freshly drawn room, and which of its pictures show. */
+const picturesOf = (room: Container, id: string) =>
+  (room.getChildByLabel("props")!.getChildByLabel(id)!.children as Container[])
+    .filter((picture) => picture.visible)
+    .map((picture) => picture.label);
+
+describe("drawShop's quiet room", () => {
+  it.each([
+    ["table", ["shop-table"]],
+    ["island", ["shop-island"]],
+    ["sign", ["shop-sign-closed"]],
+    ["counter", ["shop-counter", "stockpot"]],
+    ["stool", ["base", "sun"]],
+  ])("shows the %s as it starts", (id, shown) => {
+    expect(picturesOf(drawShop(shop), id)).toEqual(shown);
+  });
+});
+
+describe("setTable", () => {
+  const PICTURES = { bare: "shop-table", laid: "shop-table-laid", dirty: "shop-table-dirty" } as const;
+
+  it("shows exactly the picture asked for, however often and in any order", () => {
+    for (const state of ["laid", "laid", "dirty", "bare", "bare", "dirty", "laid", "bare"] as const) {
+      setTable(art, state);
+      expect(picturesOf(art, "table")).toEqual([PICTURES[state]]);
+    }
+  });
+});
+
+describe("setTrays", () => {
+  it("shows exactly one picture of the island, both ways and when repeated", () => {
+    for (const any of [true, true, false, false, true, false]) {
+      setTrays(art, any);
+      expect(picturesOf(art, "island")).toEqual([any ? "shop-island-trays" : "shop-island"]);
+    }
+  });
+
+  it("takes a tap on the island either way", () => {
+    const island = layer("props").getChildByLabel("island") as Piece;
+    for (const any of [false, true]) {
+      setTrays(art, any);
+      expect(island.containsPoint(raised(5, 4, 28))).toBe(true);
+    }
+  });
+});
+
+describe("setSignOpen", () => {
+  it("shows exactly one face of the sign, both ways and when repeated", () => {
+    for (const open of [true, true, false, false, true, false]) {
+      setSignOpen(art, open);
+      expect(picturesOf(art, "sign")).toEqual([open ? "shop-sign-open" : "shop-sign-closed"]);
+    }
+  });
+});
+
+describe("setStove", () => {
+  const STOVES: StoveState[] = [false, true].flatMap((broth) =>
+    ([0, 1, 2] as const).map((pots) => ({ broth, pots })),
+  );
+  const expected = ({ broth, pots }: StoveState) => [
+    "shop-counter",
+    ...(pots >= 2 ? ["shop-pot-back", "back-steam"] : []),
+    broth ? "shop-broth" : "",
+    ...(broth ? ["broth-steam"] : []),
+    ...(pots >= 1 ? ["shop-pot-front", "front-steam"] : []),
+  ];
+  /** Every picture on the stove that shows, the stockpot by the one of its two. */
+  const showing = () =>
+    (layer("props").getChildByLabel("counter")!.children as Container[]).flatMap((part) => {
+      if (!part.visible) return [];
+      if (part.label.startsWith("shop-") || part.label.endsWith("-steam")) return [part.label];
+      return (part.children as Container[]).filter((c) => c.visible).map((c) => c.label);
+    });
+
+  it("shows each thing once, through every change from any state to any other", () => {
+    for (const before of STOVES) {
+      for (const after of STOVES) {
+        setStove(art, before);
+        setStove(art, after);
+        setStove(art, after);
+        const want = expected(after).map((label) => label || "shop-stockpot");
+        expect(showing()).toEqual(want);
+      }
+    }
+  });
+
+  it("shows both pots clear of the fridge, which is painted over the stove's end", () => {
+    // Its upper body as tools/art paints it, above the counter's height.
+    const painted = hitShape({ x0: 8.05, x1: 8.95, y0: 0.7, y1: 1.95, base: 29, height: 80 });
+    const tops = [[7.1, 1.35], [6.5, 0.55]].flatMap(([x, y]) =>
+      [-0.15, 0, 0.15].map((across) => raised(x + across, y - across, 41)),
+    );
+    expect(tops.filter(painted)).toEqual([]);
+  });
+
+  it("draws the broth and both pots at once, all behind whoever stands at the stove", () => {
+    setStove(art, { broth: true, pots: 2 });
+    expect(showing()).toEqual(expect.arrayContaining(["shop-broth", "shop-pot-front", "shop-pot-back"]));
+    const counter = layer("props").getChildByLabel("counter")!;
+    const pots = [raised(6.5, 1.3, 45), raised(7.1, 1.35, 38), raised(6.5, 0.55, 38)];
+    for (const pot of pots) expect((counter as Piece).containsPoint(pot)).toBe(true);
+    for (const cell of walkable.filter(({ x, y }) => y === 2 && x >= 3)) {
+      expect(counter.zIndex).toBeLessThan(project(cellCenter(cell)).y);
+    }
+  });
+});
+
+describe("tickShop", () => {
+  const busy = () => {
+    const room = drawShop(shop);
+    setStove(room, { broth: true, pots: 2 });
+    return room;
+  };
+  /** Where every puff of steam is, and how faint. */
+  const puffs = (room: Container) =>
+    (room.getChildByLabel("props")!.getChildByLabel("counter")!.children as Container[])
+      .filter(({ label }) => label.endsWith("-steam"))
+      .flatMap((steam) => steam.children.map((p) => [p.x, p.y, p.alpha, p.scale.x]));
+  const motion = (reduced: boolean) =>
+    vi.stubGlobal("window", {
+      matchMedia: (query: string) => ({
+        matches: reduced && query === "(prefers-reduced-motion: reduce)",
+      }),
+    });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("moves the steam on", () => {
+    motion(false);
+    const room = busy();
+    const before = puffs(room);
+    expect(before).toHaveLength(15);
+    tickShop(room, 0.3);
+    const after = puffs(room);
+    after.forEach((puff, i) => expect(puff).not.toEqual(before[i]));
+  });
+
+  it("stands still with reduced motion, with the steam still to be seen", () => {
+    motion(true);
+    const room = busy();
+    const before = puffs(room);
+    tickShop(room, 0.3);
+    tickShop(room, 1.1);
+    expect(puffs(room)).toEqual(before);
+    expect(before.filter(([, , alpha]) => alpha > 0.5).length).toBeGreaterThan(3);
+  });
+
+  it("keeps the steam rising from its pot, however long it runs", () => {
+    motion(false);
+    const room = busy();
+    const start = puffs(room).map(([, y]) => y);
+    for (let i = 0; i < 2000; i++) tickShop(room, 0.1);
+    puffs(room).forEach(([, y], i) => expect(Math.abs(y - start[i])).toBeLessThanOrEqual(28));
+  });
+});
+
+describe("the sign", () => {
+  it("never hides the head of a shopkeeper behind it", () => {
+    const board = layer("props").getChildByLabel("sign") as Piece;
+    const feet = project(cellCenter(serviceSpots.sign.cell));
+    const head = ACTOR_BODY.filter((point) => point.y <= -39);
+    let covered = 0;
+    // Every place on the floor behind it, as close as half a px.
+    for (let x = feet.x - 24; x <= feet.x + 24; x++) {
+      for (let y = feet.y - 60; y < feet.y; y += 0.5) {
+        for (const point of head) {
+          const { x: tx, y: ty } = unproject({ x, y });
+          if (!isWalkable(shop, { x: Math.floor(tx), y: Math.floor(ty) })) continue;
+          if (board.containsPoint({ x: x + point.x, y: y + point.y })) covered++;
+        }
+      }
+    }
+    expect(covered).toBe(0);
+  });
+});
+
 type Extent = { low: number[]; high: number[] };
 
 /** The world box around one of the art tool's primitives. */
@@ -310,6 +541,8 @@ describe("the art tool's room", () => {
   });
 
   it.each([
+    ["shop-sign-closed", 45],
+    ["shop-sign-open", 45],
     ["shop-desk", 60],
     ["shop-pallet", 10],
     ["shop-boxes", 50],

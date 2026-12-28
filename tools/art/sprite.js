@@ -183,7 +183,7 @@ function mask(image, width, height) {
 
 /**
  * Renders one sprite of the table. Returns its WebP files as base64 by layer
- * name, and for a standing person the outline of the figure.
+ * name, and for a person the outline of the figure.
  */
 window.renderSprite = async (name, table) => {
   const { crop, layers: layerNames } = table.sprites[name];
@@ -231,6 +231,6 @@ window.renderSprite = async (name, table) => {
 
   const files = {};
   for (const layer of layerNames) files[layer] = await encode(whole[layer]);
-  const standing = name === "actor" || /^guest-\d$/.test(name);
-  return { files, figure: standing ? mask(whole.base, width, height) : null };
+  const person = name === "actor" || name.startsWith("guest-");
+  return { files, figure: person ? mask(whole.base, width, height) : null };
 };

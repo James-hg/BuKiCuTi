@@ -136,6 +136,66 @@ function westWall(s) {
   vine(s, 0.13, 6, 0.835, "y");
 }
 
+/** One ring of the stove. */
+function burner(s, x, y) {
+  s.cylinder(x, y, COUNTER + 0.01, COUNTER + 0.03, 0.2, 0.2, { c: "steel2" });
+  s.cylinder(x, y, COUNTER + 0.02, COUNTER + 0.035, 0.13, 0.13, { c: "ink" });
+}
+
+/** Grandpa's handbook, open and worn, its foot towards whoever reads it. */
+function handbook(s) {
+  const top = COUNTER;
+  s.box(5.15, 1.2, top, 5.5, 1.7, top + 0.018, { c: "sign" }, 0.012);
+  // Two blocks of pages meeting in a shallow valley.
+  for (const [x0, x1] of [[5.168, 5.322], [5.328, 5.482]]) {
+    s.box(x0, 1.222, top + 0.014, x1, 1.678, top + 0.04, { c: "paper" }, 0.008);
+    for (let i = 0; i < 6; i++) {
+      const y = 1.27 + i * 0.065;
+      const end = x1 - 0.022 - rnd(i, x0 * 10) * 0.045;
+      s.box(x0 + 0.02, y, top + 0.039, end, y + 0.014, top + 0.042, { c: "wains2" }, 0.001);
+    }
+  }
+  s.box(5.321, 1.222, top + 0.02, 5.329, 1.678, top + 0.036, { c: "wood2" }, 0.002);
+  // A red ribbon out past the foot, and an old broth stain.
+  s.box(5.333, 1.45, top + 0.04, 5.35, 1.7, top + 0.047, { c: "awning" }, 0.002);
+  s.box(5.333, 1.688, top + 0.004, 5.35, 1.745, top + 0.012, { c: "awning" }, 0.002);
+  s.cylinder(5.43, 1.62, top + 0.039, top + 0.0425, 0.032, 0.032, { c: "sand" });
+}
+
+/** The stockpot on the front left ring: lidded, or open and full of broth. */
+function stockpot(s, broth) {
+  const top = COUNTER;
+  s.cylinder(6.5, 1.3, top + 0.035, top + 0.33, 0.27, 0.27, { c: "copper", spec: 0.35, rough: 0.25 });
+  if (!broth) {
+    s.cylinder(6.5, 1.3, top + 0.33, top + 0.365, 0.285, 0.26, { c: "steel" });
+    s.ellipsoid(6.5, 1.3, top + 0.39, 0.04, 0.04, 0.035, { c: "ink" });
+    return;
+  }
+  s.cylinder(6.5, 1.3, top + 0.33, top + 0.335, 0.235, 0.235, { c: "stock", spec: 0.1, rough: 0.1 });
+  for (let i = 0; i < 5; i++) {
+    const [x, y] = [6.5 + Math.cos(i * 2.4) * 0.12, 1.3 + Math.sin(i * 2.4) * 0.12];
+    s.ellipsoid(x, y, top + 0.336, 0.05, 0.04, 0.012, { c: i % 2 ? "mush" : "plate" }, turnZ(i));
+  }
+  s.rod([6.6, 1.24, top + 0.32], [6.76, 1.06, top + 0.47], 0.016, 0.016, { c: "steel", spec: 0.3 });
+}
+
+/** A diner's hotpot on the ring at (x, y), with the ring its shadow falls on. */
+function hotpot(s, x, y) {
+  const top = COUNTER;
+  burner(s, x, y);
+  s.cylinder(x, y, top + 0.035, top + 0.17, 0.17, 0.2, { c: "charcoal", spec: 0.3, rough: 0.25 });
+  s.cylinder(x, y, top + 0.17, top + 0.185, 0.212, 0.212, { c: "gold", spec: 0.3, rough: 0.3 });
+  s.cylinder(x, y, top + 0.18, top + 0.19, 0.18, 0.18, { c: "broth", spec: 0.1, rough: 0.1 });
+  for (const side of [-1, 1]) {
+    const at = x + side * 0.215;
+    s.box(at - 0.03, y - 0.045, top + 0.13, at + 0.03, y + 0.045, top + 0.155, { c: "ink" }, 0.01);
+  }
+  for (let i = 0; i < 6; i++) {
+    const [px, py] = [x + Math.cos(i * 1.9) * 0.1, y + Math.sin(i * 1.9) * 0.1];
+    s.ellipsoid(px, py, top + 0.194, 0.038, 0.038, 0.018, { c: ["leaf3", "meat2", "mush"][i % 3] });
+  }
+}
+
 /** The back counter from the sink to the stove, x 3 to 8. */
 function counter(s) {
   const top = COUNTER;
@@ -163,12 +223,8 @@ function counter(s) {
   s.rod([3.52, 0.36, top], [3.52, 0.36, top + 0.26], 0.025, 0.025, { c: "steel2", spec: 0.4 });
   s.rod([3.52, 0.36, top + 0.255], [3.52, 0.75, top + 0.22], 0.022, 0.02, { c: "steel2", spec: 0.4 });
 
-  // Greens on a board, a knife, mushrooms, bowls, bottles and a pot of chopsticks.
+  // A board and knife, mushrooms, bowls, bottles and a pot of chopsticks.
   s.box(4.15, 0.75, top, 4.95, 1.62, top + 0.05, { c: "wood" }, 0.015);
-  for (let i = 0; i < 6; i++) {
-    const [x, y] = [4.32 + (i % 3) * 0.16, 0.95 + (i > 2 ? 0.19 : 0)];
-    s.ellipsoid(x, y, top + 0.09, 0.09, 0.075, 0.06, { c: i % 2 ? "leaf3" : "leaf2", pat: 10 });
-  }
   s.box(4.78, 1, top + 0.05, 4.85, 1.32, top + 0.062, { c: "steel", spec: 0.4 }, 0.004);
   s.box(4.785, 1.32, top + 0.05, 4.845, 1.5, top + 0.075, { c: "ink" }, 0.008);
   dish(s, 4.3, 0.42, top, 0.16, 0.07, "steel");
@@ -182,26 +238,21 @@ function counter(s) {
     s.cylinder(x, 0.35, top, top + 0.17, 0.036, 0.036, { c: ["hob", "awning", "leaf1", "gold", "hob"][i], spec: 0.12, rough: 0.15 });
     s.cylinder(x, 0.35, top + 0.17, top + 0.23, 0.016, 0.014, { c: "ink" });
   }
-  s.cylinder(5.65, 1.45, top, top + 0.17, 0.075, 0.085, { c: "pot" });
+  // Behind the handbook's line of sight, so nothing stands over its pages.
+  s.cylinder(5.8, 1, top, top + 0.17, 0.075, 0.085, { c: "pot" });
   for (let i = 0; i < 5; i++) {
     const [dx, dy] = [Math.cos(i * 1.26) * 0.07, Math.sin(i * 1.26) * 0.07];
-    s.rod([5.65, 1.45, top + 0.1], [5.65 + dx, 1.45 + dy, top + 0.33], 0.009, 0.009, { c: "wood" });
+    s.rod([5.8, 1, top + 0.1], [5.8 + dx, 1 + dy, top + 0.33], 0.009, 0.009, { c: "wood" });
   }
 
-  // The stove: four burners, a stockpot and a red casserole, two ovens.
+  handbook(s);
+
+  // The stove: four burners and two ovens. What stands on it is drawn apart.
   s.box(6.1, 0.2, top - 0.01, 7.9, 1.8, top + 0.015, { c: "hob", spec: 0.06, rough: 0.2 }, 0.01);
-  for (const x of [6.5, 7.5]) {
-    for (const y of [0.6, 1.35]) {
-      s.cylinder(x, y, top + 0.01, top + 0.03, 0.2, 0.2, { c: "steel2" });
-      s.cylinder(x, y, top + 0.02, top + 0.035, 0.13, 0.13, { c: "ink" });
-    }
+  // Kept west: the fridge is painted over the stove's east end.
+  for (const x of [6.5, 7.1]) {
+    for (const y of [0.55, 1.35]) burner(s, x, y);
   }
-  s.cylinder(6.5, 1.3, top + 0.035, top + 0.33, 0.27, 0.27, { c: "copper", spec: 0.35, rough: 0.25 });
-  s.cylinder(6.5, 1.3, top + 0.33, top + 0.365, 0.285, 0.26, { c: "steel" });
-  s.ellipsoid(6.5, 1.3, top + 0.39, 0.04, 0.04, 0.035, { c: "ink" });
-  s.cylinder(6.5, 0.6, top + 0.035, top + 0.21, 0.23, 0.23, { c: "awning", spec: 0.15, rough: 0.2 });
-  s.cylinder(6.5, 0.6, top + 0.21, top + 0.245, 0.24, 0.2, { c: "awning2" });
-  s.ellipsoid(6.5, 0.6, top + 0.265, 0.035, 0.035, 0.03, { c: "gold" });
   for (const x of [6.08, 7.04]) {
     s.box(x + 0.05, 1.88, 0.08, x + 0.83, 1.925, 0.32, { c: "slate", spec: 0.1, rough: 0.2 }, 0.006);
     s.box(x + 0.1, 1.92, 0.335, x + 0.78, 1.945, 0.35, { c: "steel2" }, 0.005);
@@ -294,14 +345,25 @@ function tub(s, x, y, z) {
   }
 }
 
-/** The round hotpot table with four stools, all on x 1 to 3, y 2 to 4. */
-function table(s) {
+/**
+ * The round hotpot table with its ring and three stools, on x 1 to 3, y 2 to 4.
+ * `state` is what is on it: "bare", "laid" or "dirty".
+ */
+function table(s, state) {
   const [x, y] = [2, 3];
   s.cylinder(x, y, 0, 0.05, 0.27, 0.24, { c: "wood2" });
   s.cylinder(x, y, 0.04, TABLE - 0.05, 0.075, 0.075, { c: "wood2" });
   s.cylinder(x, y, TABLE - 0.06, TABLE, 0.64, 0.66, { c: "table", spec: 0.05, rough: 0.3 });
-  // A split pot: red broth with clear stock beside it.
   s.cylinder(x, y, TABLE, TABLE + 0.03, 0.27, 0.27, { c: "hob" });
+  if (state === "laid") meal(s, x, y);
+  if (state === "dirty") leftovers(s, x, y);
+  // The west stool is its own piece, so a guest can sit between it and the table.
+  for (const side of [0, 1, 3]) stool(s, side);
+}
+
+/** A table ready to eat at: a split pot, bowls, chopsticks and plates to share. */
+function meal(s, x, y) {
+  // Red broth with clear stock beside it.
   s.cylinder(x, y, TABLE + 0.03, TABLE + 0.15, 0.2, 0.235, { c: "copper", spec: 0.35, rough: 0.25 });
   s.cylinder(x, y, TABLE + 0.13, TABLE + 0.155, 0.21, 0.21, { c: "broth", spec: 0.1, rough: 0.1 });
   s.ellipsoid(x - 0.09, y + 0.02, TABLE + 0.155, 0.1, 0.15, 0.008, { c: "broth2" }, turnZ(0.3));
@@ -325,8 +387,45 @@ function table(s) {
     for (let k = 0; k < 3; k++) {
       s.ellipsoid(px + (k - 1) * 0.05, py, TABLE + 0.036, 0.042, 0.06, 0.018, { c: i % 2 ? "meat" : "leaf3" });
     }
-    // The west stool is its own piece, so a guest can sit between it and the table.
-    if (i !== 2) stool(s, i);
+  }
+}
+
+/** After a meal: the empty pot, stacked bowls, scraps, napkins and spills. */
+function leftovers(s, x, y) {
+  s.cylinder(x, y, TABLE + 0.03, TABLE + 0.15, 0.2, 0.235, { c: "copper", spec: 0.35, rough: 0.25 });
+  s.cylinder(x, y, TABLE + 0.15, TABLE + 0.153, 0.205, 0.205, { c: "umber", spec: 0.1, rough: 0.15 });
+  for (let i = 0; i < 4; i++) {
+    s.ellipsoid(x + (rnd(i, 8) - 0.5) * 0.24, y + (rnd(i, 9) - 0.5) * 0.24, TABLE + 0.156, 0.03, 0.018, 0.01, { c: i % 2 ? "leafd" : "sand" }, turnZ(i * 2));
+  }
+  // Spilt broth.
+  for (const [dx, dy, rx, ry] of [[0.3, 0.2, 0.12, 0.08], [0.38, 0.25, 0.05, 0.045], [-0.24, 0.36, 0.07, 0.05], [-0.1, -0.38, 0.05, 0.035], [0.18, 0.4, 0.035, 0.03]]) {
+    s.ellipsoid(x + dx, y + dy, TABLE, rx, ry, 0.006, { c: "stain", spec: 0.15, rough: 0.1 }, turnZ(dx * 7));
+  }
+  // Two used bowls stacked, one on its side and one left where it was eaten from.
+  for (let i = 0; i < 2; i++) dish(s, x + 0.45, y - 0.1, TABLE + i * 0.04, 0.095, 0.05);
+  s.cylinder(x + 0.45, y - 0.1, TABLE + 0.085, TABLE + 0.092, 0.06, 0.06, { c: "stain" });
+  dish(s, x - 0.47, y + 0.04, TABLE, 0.09, 0.055);
+  s.cylinder(x - 0.47, y + 0.04, TABLE + 0.05, TABLE + 0.057, 0.062, 0.062, { c: "stain" });
+  s.ellipsoid(x + 0.06, y + 0.47, TABLE + 0.055, 0.095, 0.095, 0.042, { c: "plate" }, turnX(1.2));
+  s.ellipsoid(x + 0.06, y + 0.52, TABLE + 0.05, 0.055, 0.02, 0.03, { c: "stain" }, turnX(1.2));
+  // Empty plates with scraps.
+  for (const [dx, dy] of [[0.24, -0.39], [-0.34, -0.3], [0.33, 0.36]]) {
+    s.cylinder(x + dx, y + dy, TABLE + 0.006, TABLE + 0.026, 0.09, 0.11, { c: "plate" });
+    for (let k = 0; k < 3; k++) {
+      const [px, py] = [x + dx + (rnd(k, dx * 9) - 0.5) * 0.11, y + dy + (rnd(k, dy * 9) - 0.5) * 0.11];
+      s.ellipsoid(px, py, TABLE + 0.03, 0.02, 0.012, 0.008, { c: ["stain", "leafd", "meat"][k] }, turnZ(k * 2));
+    }
+  }
+  // Crumpled napkins.
+  for (const [dx, dy] of [[-0.14, 0.41], [0.02, -0.47], [0.5, 0.14]]) {
+    for (let k = 0; k < 4; k++) {
+      const [px, py] = [x + dx + (rnd(k, 3) - 0.5) * 0.08, y + dy + (rnd(k, 5) - 0.5) * 0.08];
+      s.ellipsoid(px, py, TABLE + 0.028 + rnd(k, 6) * 0.02, 0.048, 0.035, 0.028, { c: "paper" }, compose(turnZ(k * 1.7), turnX(0.7 * k)));
+    }
+  }
+  // Chopsticks dropped askew.
+  for (const [a, b] of [[[-0.56, -0.02], [-0.33, 0.2]], [[-0.5, 0.2], [-0.28, 0.02]], [[0.08, -0.58], [0.34, -0.5]], [[0.12, -0.52], [0.36, -0.52]]]) {
+    s.rod([x + a[0], y + a[1], TABLE + 0.012], [x + b[0], y + b[1], TABLE + 0.012], 0.007, 0.007, { c: "wood" });
   }
 }
 
@@ -341,8 +440,8 @@ function stool(s, side) {
   }
 }
 
-/** The steel prep island on x 4 to 6, y 3 to 5: greens, meat and pots below. */
-function island(s) {
+/** The steel prep island on x 4 to 6, y 3 to 5: a clear top and pots below. */
+function island(s, trays) {
   const top = ISLAND;
   for (const x of [4.12, 5.88]) {
     for (const y of [3.24, 4.76]) s.box(x - 0.035, y - 0.035, 0, x + 0.035, y + 0.035, top - 0.03, { c: "steel2" }, 0.01);
@@ -350,28 +449,70 @@ function island(s) {
   s.box(4.08, 3.2, 0.11, 5.92, 4.8, 0.145, { c: "steel" }, 0.01);
   s.box(4.05, 3.15, top - 0.06, 5.95, 4.85, top, { c: "steel" }, 0.015);
 
-  s.box(4.25, 3.4, top, 4.95, 4.5, top + 0.065, { c: "steel2" }, 0.015);
-  s.box(4.29, 3.44, top + 0.03, 4.91, 4.46, top + 0.07, { c: "leafd" }, 0.01);
-  for (let i = 0; i < 12; i++) {
-    const [x, y] = [4.41 + (i % 3) * 0.19, 3.58 + Math.floor(i / 3) * 0.245];
-    s.ellipsoid(x, y, top + 0.085, 0.1, 0.12, 0.06, { c: i % 2 ? "leaf3" : "leaf2", pat: 10 });
-  }
-  s.box(5.13, 3.35, top, 5.76, 4.15, top + 0.04, { c: "plate" }, 0.02);
-  for (let i = 0; i < 8; i++) {
-    const [x, y] = [5.3 + (i % 2) * 0.29, 3.47 + Math.floor(i / 2) * 0.185];
-    s.ellipsoid(x, y, top + 0.05, 0.13, 0.072, 0.028, { c: i % 3 === 1 ? "meat2" : "meat" }, turnZ(0.4));
-  }
-  dish(s, 5.45, 4.48, top, 0.18, 0.12);
-  for (let i = 0; i < 6; i++) {
-    const r = i ? 0.09 : 0;
-    s.ellipsoid(5.45 + Math.cos(i * 1.26) * r, 4.48 + Math.sin(i * 1.26) * r, top + 0.125, 0.056, 0.056, 0.042, { c: "mush" });
-  }
-
   for (const x of [4.42, 4.86]) {
     s.cylinder(x, 4.52, 0.145, 0.33, 0.17, 0.17, { c: "copper", spec: 0.2, rough: 0.3 });
     s.cylinder(x, 4.52, 0.33, 0.345, 0.175, 0.16, { c: "steel" });
   }
   s.box(5.25, 4.2, 0.145, 5.78, 4.7, 0.33, { c: "wood", c2: "wood2", pat: 6 }, 0.015);
+  if (trays) portionTrays(s);
+}
+
+/** Trays ready on the island: cabbage, mushrooms and sliced beef. */
+function portionTrays(s) {
+  const top = ISLAND;
+  const tray = (x, y) => {
+    s.box(x, y, top, x + 0.66, y + 0.56, top + 0.045, { c: "steel2", spec: 0.3 }, 0.015);
+    s.box(x + 0.035, y + 0.035, top + 0.02, x + 0.625, y + 0.525, top + 0.05, { c: "slate" }, 0.008);
+  };
+  tray(4.24, 3.38);
+  for (let i = 0; i < 9; i++) {
+    const [x, y] = [4.39 + (i % 3) * 0.18, 3.51 + Math.floor(i / 3) * 0.15];
+    s.ellipsoid(x, y, top + 0.075, 0.095, 0.075, 0.04, { c: i % 2 ? "cabbage" : "leaf3", pat: 10 });
+  }
+  tray(5.1, 3.38);
+  for (let i = 0; i < 12; i++) {
+    const [x, y] = [5.23 + (i % 4) * 0.135, 3.51 + Math.floor(i / 4) * 0.15];
+    s.ellipsoid(x, y, top + 0.07, 0.058, 0.058, 0.035, { c: "mush" });
+    s.ellipsoid(x, y, top + 0.1, 0.022, 0.022, 0.012, { c: "sand" });
+  }
+  tray(4.67, 4.08);
+  for (let i = 0; i < 8; i++) {
+    const [x, y] = [4.82 + (i % 4) * 0.12, 4.23 + Math.floor(i / 4) * 0.25];
+    s.ellipsoid(x, y, top + 0.068 + (i % 2) * 0.008, 0.075, 0.11, 0.024, { c: i % 3 === 1 ? "meat2" : "meat" }, turnZ(0.5));
+  }
+}
+
+/** The board by the door, on cell (3,7), its face to the camera. */
+function sign(s, open) {
+  const half = Math.SQRT1_2;
+  const turn = turnZ(-Math.PI / 4);
+  /** A point by distance right along the board, out of its face, and up. */
+  const at = (u, v, z) => [3.5 + (u + v) * half, 7.5 + (v - u) * half, z];
+  /** A slab `du` wide and `dv` thick round (u, v), from z0 to z1. */
+  const slab = (u, v, z0, z1, du, dv, material, round = 0.01) => {
+    const [x, y] = at(u, v, 0);
+    s.box(x - du / 2, y - dv / 2, z0, x + du / 2, y + dv / 2, z1, material, round, turn);
+  };
+  // Two front legs, a back one, and a framed board between them.
+  for (const u of [-0.22, 0.22]) slab(u, 0, 0, 0.73, 0.045, 0.055, { c: "wood2" });
+  s.rod(at(0, -0.03, 0.66), at(0, -0.21, 0.015), 0.02, 0.02, { c: "wood2" });
+  slab(0, 0, 0.17, 0.71, 0.44, 0.035, { c: "wood" });
+  slab(0, 0.02, 0.21, 0.67, 0.37, 0.012, { c: open ? "signgreen" : "awning" });
+  const mark = { c: "paper" };
+  if (!open) {
+    // A broad bar: not now.
+    slab(0, 0.028, 0.4, 0.48, 0.28, 0.01, mark);
+    return;
+  }
+  // A steaming bowl: come and eat.
+  slab(0, 0.028, 0.385, 0.415, 0.29, 0.01, mark);
+  slab(0, 0.028, 0.325, 0.385, 0.23, 0.01, mark, 0.04);
+  slab(0, 0.028, 0.29, 0.325, 0.11, 0.01, mark);
+  // Three wavy lines of steam.
+  for (const u of [-0.09, 0, 0.09]) {
+    const wave = (i) => at(u + 0.022 * Math.sin(i * 1.05), 0.032, 0.445 + i * 0.033);
+    for (let i = 0; i < 5; i++) s.rod(wave(i), wave(i + 1), 0.012, 0.012, mark);
+  }
 }
 
 /** The teal way out, seen from inside, in the frame the game outlines. */
@@ -480,21 +621,32 @@ export function shopModel(sprite = "shop-room") {
     build();
     pieces[name] = [start, s.primitives.length];
   };
+  /** The one of `names` being rendered, else the first. */
+  const one = (...names) => (names.includes(sprite) ? sprite : names[0]);
+
   piece("shop-room", () => room(s));
   piece("shop-counter", () => counter(s));
+  const pot = one("shop-stockpot", "shop-broth");
+  piece(pot, () => stockpot(s, pot === "shop-broth"));
+  if (sprite === "shop-pot-front") piece(sprite, () => hotpot(s, 7.1, 1.35));
+  if (sprite === "shop-pot-back") piece(sprite, () => hotpot(s, 6.5, 0.55));
   const open = sprite === "fridge-open";
   piece(open ? "fridge-open" : "fridge", () => fridge(s, open));
   piece("shop-stool", () => stool(s, 2));
-  piece("shop-table", () => table(s));
-  piece("shop-island", () => island(s));
+  const laid = one("shop-table", "shop-table-laid", "shop-table-dirty");
+  piece(laid, () => table(s, laid.split("-")[2] ?? "bare"));
+  const trays = one("shop-island", "shop-island-trays");
+  piece(trays, () => island(s, trays === "shop-island-trays"));
   piece("shop-exit", () => exit(s));
   piece("shop-desk", () => desk(s));
-  const boxes = sprite === "shop-boxes";
-  piece(boxes ? "shop-boxes" : "shop-pallet", () => {
+  const boxes = one("shop-pallet", "shop-boxes");
+  piece(boxes, () => {
     pallet(s);
-    if (boxes) cartons(s);
+    if (boxes === "shop-boxes") cartons(s);
   });
   piece("shop-bin", () => bin(s));
+  const board = one("shop-sign-closed", "shop-sign-open");
+  piece(board, () => sign(s, board === "shop-sign-open"));
   const seated = /^guest-(\d)-seated$/.exec(sprite);
   if (seated) {
     const { x, y } = SEAT;
