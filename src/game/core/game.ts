@@ -118,7 +118,7 @@ export class Game {
   private interact(): Reply {
     if (this.panel) return refuse("notNow");
     const site = this.shopkeeper.site;
-    if (!site) return refuse("nothingHere");
+    if (!site || site.id === "table") return refuse("nothingHere");
     if (site.id === "entry") this.destination = "shop";
     else if (site.id === "exit") this.destination = "street";
     else this.openPanel(site.id);
@@ -182,8 +182,12 @@ export class Game {
   /** The storage with this id, if the open panel gives access to it. */
   private inReach(id: string): Storage | undefined {
     const { fridge, crate, bin } = this.kitchen;
-    const open = { fridge: fridge.shelves, crate: [crate], bin: [bin], orders: [] };
-    return this.panel ? open[this.panel].find((storage: Storage) => storage.id === id) : undefined;
+    const open: Partial<Record<Panel, readonly Storage[]>> = {
+      fridge: fridge.shelves,
+      crate: [crate],
+      bin: [bin],
+    };
+    return this.panel ? open[this.panel]?.find((storage) => storage.id === id) : undefined;
   }
 
   // Buying

@@ -8,7 +8,10 @@ export type Cell = Point;
 export type Size = Readonly<{ width: number; height: number }>;
 
 export type SceneId = "street" | "shop";
-export type ObjectId = "entry" | "exit" | "fridge" | "orders" | "crate" | "bin";
+export type ObjectId =
+  | "entry" | "exit"
+  | "fridge" | "orders" | "crate" | "bin"
+  | "guests" | "table" | "stove" | "book" | "sink" | "island" | "sign";
 export type Site = { id: ObjectId; cell: Cell; approach: Cell; label: string };
 export type Scene = {
   id: SceneId;

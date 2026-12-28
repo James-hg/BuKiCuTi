@@ -4,7 +4,6 @@ import figure from "../../../public/art/figure.json";
 import table from "../../../public/art/sprites.json";
 import { shop, shopSpots } from "../content/scenes";
 import { cellCenter, toCell } from "../world/grid";
-import { isWalkable } from "../world/path";
 import type { Point } from "../types";
 import { loadFakeArt } from "./art.fake";
 import { createGlow, FRIDGE_FRAME, isDoorHit, isFridgeHit } from "./door";
@@ -110,8 +109,8 @@ describe("tapping a spot", () => {
     ["the front west box would be", at(4.3, 7.72, 23)],
   ])("lets a tap where %s through to the floor behind the bare pallet", (_, px) => {
     expect([SPOT_ART.crate.isHit(px), FULL_CRATE.isHit(px)]).toEqual([false, true]);
-    // And that floor is somewhere to walk.
-    expect(isWalkable(shop, toCell(unproject(px)))).toBe(true);
+    // And that floor is not the pallet's own.
+    expect(toCell(unproject(px))).not.toEqual(shopSpots.crate.cell);
   });
 
   it("never takes one tap for two things", () => {

@@ -23,8 +23,8 @@ import { Prompt } from "./Prompt";
 import { DoorNews, StatusBar } from "./StatusBar";
 import { NO_UI, nextUi } from "./uiState";
 
-/** What is drawn for each open panel. */
-const PANELS: Record<Panel, ComponentType<PanelProps>> = {
+/** What is drawn for each open panel. One without an entry draws nothing. */
+const PANELS: Partial<Record<Panel, ComponentType<PanelProps>>> = {
   fridge: FridgePanel,
   orders: OrderPanel,
   crate: CratePanel,

@@ -65,6 +65,41 @@ export const shopSpots: Readonly<Record<"orders" | "crate" | "bin", Site>> = Obj
   }),
 });
 
+/**
+ * The spots of the first service. The game knows them before the shop offers
+ * them: each joins `shop.sites` once it can be used.
+ */
+export const serviceSpots: Readonly<
+  Record<"guests" | "table" | "stove" | "book" | "sink" | "island" | "sign", Site>
+> = Object.freeze({
+  /** Where guests wait, inside the door. */
+  guests: spot("guests", cell(1, 7), cell(1, 6), "Talk to the guest"),
+  table: spot("table", cell(2, 3), cell(3, 3), "See to the table"),
+  stove: spot("stove", cell(6, 1), cell(6, 2), "Use stove"),
+  /** Grandpa's handbook, lying on the counter by the stove. */
+  book: spot("book", cell(5, 1), cell(5, 2), "Read the handbook"),
+  sink: spot("sink", cell(3, 1), cell(3, 2), "Wash up"),
+  island: spot("island", cell(5, 3), cell(6, 3), "Portion food"),
+  /** The board by the door that opens and closes the shop. */
+  sign: spot("sign", cell(3, 7), cell(3, 6), "Read the sign"),
+});
+
+/** Where guests are. They walk in and out by the door. */
+export const guestPlaces = Object.freeze({
+  /** The cell inside the door. */
+  door: cell(2, 7),
+  /** First in line, then second. */
+  waiting: Object.freeze([cell(1, 7), cell(0, 7)]),
+  /** The cell a guest sits down from. */
+  besideSeat: cell(0, 3),
+  /** The middle of the stool on the table's west side, facing the camera. */
+  seat: Object.freeze({ x: 1.21, y: 3 }),
+});
+
+function spot(id: Site["id"], at: Cell, approach: Cell, label: string): Site {
+  return Object.freeze({ id, cell: at, approach, label });
+}
+
 /** The family restaurant, seen with its roof off. */
 export const shop: Scene = Object.freeze({
   id: "shop",
@@ -78,6 +113,9 @@ export const shop: Scene = Object.freeze({
     shopSpots.orders.cell,
     shopSpots.crate.cell,
     shopSpots.bin.cell,
+    serviceSpots.sign.cell,
+    // Guests wait here, and nobody walks through them.
+    ...guestPlaces.waiting,
   ]),
   sites: Object.freeze([
     Object.freeze({
