@@ -80,7 +80,7 @@ describe("drawShop", () => {
 
   it("gives every prop its own label", () => {
     const labels = props.map((prop) => prop.label).sort();
-    expect(labels).toEqual(["bin", "counter", "crate", "desk", "exit", "fridge", "island", "table"]);
+    expect(labels).toEqual(["bin", "counter", "crate", "desk", "exit", "fridge", "island", "stool", "table"]);
   });
 
   it("orders props by projected foot y, then by id", () => {
@@ -262,7 +262,7 @@ function extentOf(primitive: number[]): Extent {
 
 /** The world box around one piece of the room as the art tool models it. */
 function modelledParts(name: string): Extent[] {
-  const { scene, pieces } = shopModel(name === "fridge-open", name === "shop-boxes");
+  const { scene, pieces } = shopModel(name);
   const [start, end] = (pieces as Record<string, number[]>)[name];
   const parts = (scene.primitives as unknown as number[][])
     .slice(start, end)
@@ -302,11 +302,11 @@ describe("the art tool's room", () => {
   });
 
   it("models the boxes for their own picture alone, so they never shade the room", () => {
-    const names = (boxes: boolean) => Object.keys(shopModel(false, boxes).pieces);
-    expect(names(false)).not.toContain("shop-boxes");
-    expect(names(true)).not.toContain("shop-pallet");
+    const names = (sprite?: string) => Object.keys(shopModel(sprite).pieces);
+    expect(names()).not.toContain("shop-boxes");
+    expect(names("shop-boxes")).not.toContain("shop-pallet");
     const bare = shopModel().scene.primitives.length;
-    expect(shopModel(false, true).scene.primitives.length).toBeGreaterThan(bare);
+    expect(shopModel("shop-boxes").scene.primitives.length).toBeGreaterThan(bare);
   });
 
   it.each([

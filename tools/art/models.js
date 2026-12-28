@@ -34,6 +34,10 @@ export const PALETTE = {
   broth2: 0xe4cf9c, pic1: 0xd9cdb0, pic2: 0x2e6470, pic3: 0x4f7558, pot: 0x9d5a3b, soil: 0x3a2a20,
   mush: 0xd8c8ab, meat: 0xa3403a, meat2: 0xd79c8e, plate: 0xe6dfd2,
   pallet: 0xc69c69, pallet2: 0x9c7446, card: 0xc0915c, card2: 0x9a6c3e, tape: 0xe2cf9f,
+  // Only on guests.
+  ochre: 0xc08a2e, rust: 0xa8402f, plum: 0x73406a, umber: 0x4d392b, charcoal: 0x34333c,
+  sand: 0xb59a70, greyhair: 0xaba49a, darkhair: 0x2e1a14, auburn: 0x1d1512, skin2: 0xdda883,
+  skin3: 0x8a5838,
 };
 
 /**
@@ -296,8 +300,25 @@ function person(s, yaw) {
   });
 }
 
-/** Keeps the shopkeeper's painted height within 62 px above the feet. */
-const ACTOR_SCALE = 0.84;
+/** Keeps a person's painted height within 62 px above the feet. */
+export const PERSON_SCALE = 0.84;
+
+/**
+ * Scales the primitives from `start` on about the origin, then moves them by
+ * (x, y) along the floor.
+ */
+export function scaleFigure(s, start, scale, x = 0, y = 0) {
+  for (const p of s.primitives.slice(start)) {
+    for (const i of [0, 1, 2, 8]) p[i] *= scale;
+    p[0] += x;
+    p[1] += y;
+    // A group's ninth value is its member count, so only its radius scales.
+    if (p[AT.type] === TYPE.group) continue;
+    p[9] *= scale;
+    p[10] *= scale;
+    if (p[AT.type] === TYPE.box) p[11] *= scale;
+  }
+}
 
 /**
  * The shopkeeper with feet at (0,0), over a floor that catches the shadow. The
@@ -306,14 +327,7 @@ const ACTOR_SCALE = 0.84;
 export function actorModel() {
   const s = new Scene(PALETTE, STYLE);
   person(s, Math.PI / 4);
-  for (const p of s.primitives) {
-    for (const i of [0, 1, 2, 8]) p[i] *= ACTOR_SCALE;
-    // A group's ninth value is its member count, so only its radius scales.
-    if (p[AT.type] === TYPE.group) continue;
-    p[9] *= ACTOR_SCALE;
-    p[10] *= ACTOR_SCALE;
-    if (p[AT.type] === TYPE.box) p[11] *= ACTOR_SCALE;
-  }
+  scaleFigure(s, 0, PERSON_SCALE);
   const floor = s.primitives.length;
   s.box(-6, -6, -0.3, 6, 6, 0, { c: "pave" }, 0.005);
   return { scene: s, pieces: { actor: [0, floor], shadow: [floor, floor + 1] } };

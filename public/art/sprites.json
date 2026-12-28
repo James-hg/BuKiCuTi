@@ -15,12 +15,15 @@
     "shop-counter": { "crop": [46, 40, 340, 202], "layers": ["base", "sun"] },
     "fridge": { "crop": [288, 126, 144, 140], "layers": ["base", "sun"] },
     "fridge-open": { "crop": [266, 126, 166, 140], "layers": ["base", "sun"] },
+    "shop-stool": { "crop": [-106, 72, 42, 42], "layers": ["base", "sun"] },
     "shop-table": { "crop": [-104, 66, 112, 84], "layers": ["base", "sun"] },
     "shop-island": { "crop": [-44, 140, 184, 122], "layers": ["base", "sun"] },
     "shop-exit": { "crop": [-278, 170, 46, 96], "layers": ["base", "sun", "glow"] },
     "shop-desk": { "crop": [-288, 72, 88, 92], "layers": ["base", "sun"] },
     "shop-pallet": { "crop": [-190, 250, 92, 64], "layers": ["base", "sun"] },
     "shop-boxes": { "crop": [-190, 212, 92, 102], "layers": ["base", "sun"] },
-    "shop-bin": { "crop": [208, 272, 62, 82], "layers": ["base", "sun"] }
+    "shop-bin": { "crop": [208, 272, 62, 82], "layers": ["base", "sun"] },
+    "guest-0": { "crop": [-22, -68, 44, 76], "layers": ["base", "sun"] },
+    "guest-0-seated": { "crop": [-110, 38, 50, 82], "layers": ["base", "sun"] }
   }
 }

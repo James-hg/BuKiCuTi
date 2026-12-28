@@ -4,6 +4,7 @@
  * piece must stay inside its boxes in PIECES of renderer/kitchen.ts, and the
  * fridge's front is where the game outlines it.
  */
+import { addGuest, STOOL_TOP } from "./guests.js";
 import { lantern, PALETTE, PX_PER_UNIT, STYLE, WINDOW_EMISSION } from "./models.js";
 import { compose, rnd, Scene, turnX, turnZ } from "./scene.js";
 
@@ -20,6 +21,8 @@ const ISLAND = 0.48;
 const TABLE = 0.44;
 const FRIDGE = 80 / PX_PER_UNIT;
 const EXIT = 72 / PX_PER_UNIT;
+/** The middle of the west stool, as guestPlaces.seat in content/scenes.ts. */
+const SEAT = { x: 1.21, y: 3 };
 /** How far the fridge's doors swing. */
 const DOOR_SWING = (100 * Math.PI) / 180;
 
@@ -322,13 +325,19 @@ function table(s) {
     for (let k = 0; k < 3; k++) {
       s.ellipsoid(px + (k - 1) * 0.05, py, TABLE + 0.036, 0.042, 0.06, 0.018, { c: i % 2 ? "meat" : "leaf3" });
     }
-    // A stool, tucked a little under the top.
-    const [sx, sy] = [x + cos * 0.79, y + sin * 0.79];
-    s.cylinder(sx, sy, 0.27, 0.325, 0.175, 0.18, { c: "awning", spec: 0.05 });
-    for (let k = 0; k < 4; k++) {
-      const [lx, ly] = [Math.cos(k * 1.571 + 0.785), Math.sin(k * 1.571 + 0.785)];
-      s.rod([sx + lx * 0.1, sy + ly * 0.1, 0.27], [sx + lx * 0.15, sy + ly * 0.15, 0], 0.02, 0.018, { c: "wood2" });
-    }
+    // The west stool is its own piece, so a guest can sit between it and the table.
+    if (i !== 2) stool(s, i);
+  }
+}
+
+/** The stool on the table's east, south, west or north side: 0 to 3. */
+function stool(s, side) {
+  const a = (side * Math.PI) / 2;
+  const [sx, sy] = [2 + Math.cos(a) * 0.79, 3 + Math.sin(a) * 0.79];
+  s.cylinder(sx, sy, 0.27, STOOL_TOP, 0.175, 0.18, { c: "awning", spec: 0.05 });
+  for (let k = 0; k < 4; k++) {
+    const [lx, ly] = [Math.cos(k * 1.571 + 0.785), Math.sin(k * 1.571 + 0.785)];
+    s.rod([sx + lx * 0.1, sy + ly * 0.1, 0.27], [sx + lx * 0.15, sy + ly * 0.15, 0], 0.02, 0.018, { c: "wood2" });
   }
 }
 
@@ -457,12 +466,13 @@ function bin(s) {
 }
 
 /**
- * The whole room. `pieces` maps each sprite to its range of primitives. The
- * fridge is one of two pieces, so an open one is lit without its shut doors.
- * The boxes come and go, so they are modelled only for their own sprite, which
- * holds the pallet under them, and never shade the room.
+ * The room as it is when `sprite` is rendered. `pieces` maps each sprite in it
+ * to its range of primitives. A thing that changes is one of several pieces, so
+ * that no picture is lit with another's parts in the way. What only comes and
+ * goes, like the boxes and a guest, is modelled for its own sprite alone and
+ * never shades the room.
  */
-export function shopModel(fridgeOpen = false, boxes = false) {
+export function shopModel(sprite = "shop-room") {
   const s = new Scene(PALETTE, STYLE);
   const pieces = {};
   const piece = (name, build) => {
@@ -472,15 +482,23 @@ export function shopModel(fridgeOpen = false, boxes = false) {
   };
   piece("shop-room", () => room(s));
   piece("shop-counter", () => counter(s));
-  piece(fridgeOpen ? "fridge-open" : "fridge", () => fridge(s, fridgeOpen));
+  const open = sprite === "fridge-open";
+  piece(open ? "fridge-open" : "fridge", () => fridge(s, open));
+  piece("shop-stool", () => stool(s, 2));
   piece("shop-table", () => table(s));
   piece("shop-island", () => island(s));
   piece("shop-exit", () => exit(s));
   piece("shop-desk", () => desk(s));
+  const boxes = sprite === "shop-boxes";
   piece(boxes ? "shop-boxes" : "shop-pallet", () => {
     pallet(s);
     if (boxes) cartons(s);
   });
   piece("shop-bin", () => bin(s));
+  const seated = /^guest-(\d)-seated$/.exec(sprite);
+  if (seated) {
+    const { x, y } = SEAT;
+    piece(sprite, () => addGuest(s, Number(seated[1]), { seated: true, x, y }));
+  }
   return { scene: s, pieces };
 }

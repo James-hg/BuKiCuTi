@@ -44,6 +44,8 @@ export const PIECES = {
   // Its doors swing out over the cell in front.
   "fridge-open": { x0: 7.94, x1: 9.06, y0: 0, y1: 2.4, height: 80 },
   "shop-table": { x0: 1, x1: 3, y0: 2, y1: 4, height: 40 },
+  // The table's west stool. A guest sits between it and the table.
+  "shop-stool": { x0: 1.02, x1: 1.4, y0: 2.81, y1: 3.19, height: 20 },
   "shop-island": { x0: 4, x1: 6, y0: 3, y1: 5, height: 40 },
   "shop-exit": { x0: 2.25, x1: 2.95, y0: 7.9, y1: 8, height: EXIT_FRAME.height },
   "shop-desk": [
@@ -76,6 +78,8 @@ export function drawPieces(): Prop[] {
   return [
     { id: "counter", foot: { x: 3.5, y: 1 }, art: piece("shop-counter") },
     { id: "fridge", foot: { x: 8.5, y: 1 }, art: drawFridge() },
+    // Just behind the seat, so whoever sits there is drawn over it.
+    { id: "stool", foot: { x: 1.16, y: 2.94 }, art: piece("shop-stool") },
     { id: "table", foot: { x: 2, y: 3 }, art: piece("shop-table") },
     { id: "island", foot: { x: 5, y: 4 }, art: piece("shop-island") },
     { id: "exit", foot: { x: 2.6, y: 7.96 }, art: piece("shop-exit") },
