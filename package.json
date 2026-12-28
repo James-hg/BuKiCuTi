@@ -9,7 +9,8 @@
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
-    "art": "node tools/art/render.mjs"
+    "art": "node tools/art/render.mjs",
+    "play": "node tools/play/sprint2.mjs"
   },
   "dependencies": {
     "next": "16.5.3",
