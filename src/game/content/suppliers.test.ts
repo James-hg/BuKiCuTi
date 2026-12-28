@@ -25,6 +25,9 @@ describe("suppliers", () => {
           ["Mushrooms", 500, 400],
           ["Mushrooms", 2000, 1400],
           ["Napa cabbage", 1000, 300],
+          ["Sliced beef", 500, 1200],
+          ["Onions", 1000, 150],
+          ["Beef bones", 1000, 300],
         ],
       },
       {
@@ -35,6 +38,9 @@ describe("suppliers", () => {
           ["Mushrooms", 500, 325],
           ["Mushrooms", 2000, 1100],
           ["Napa cabbage", 1000, 240],
+          ["Sliced beef", 500, 960],
+          ["Onions", 1000, 120],
+          ["Beef bones", 1000, 240],
         ],
       },
     ]);
@@ -47,8 +53,8 @@ describe("suppliers", () => {
 
   it("are frozen all the way down", () => {
     const objects = objectsIn(suppliers);
-    // The list, two suppliers, two offer lists and six offers.
-    expect(objects).toHaveLength(11);
+    // The list, two suppliers, two offer lists and twelve offers.
+    expect(objects).toHaveLength(17);
     expect(objects.every((object) => Object.isFrozen(object))).toBe(true);
   });
 });

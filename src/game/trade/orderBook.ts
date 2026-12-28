@@ -58,4 +58,15 @@ export class OrderBook {
       order === received ? { ...order, receivedAt: now } : order,
     );
   }
+
+  /** Whatever would come after `now`, while the shop is empty, comes at `morning`. */
+  holdUntil(morning: number, now: number): void {
+    this.list = this.list.map((order) =>
+      order.arrivesAt > now && order.arrivesAt < morning ? { ...order, arrivesAt: morning } : order,
+    );
+  }
+
+  load(orders: readonly Order[]): void {
+    this.list = [...orders];
+  }
 }

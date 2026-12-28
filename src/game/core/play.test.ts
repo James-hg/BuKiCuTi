@@ -1,85 +1,216 @@
 import { expect, it } from "vitest";
+import { brothSteps, potIds, type PotId } from "../content/menu";
+import { DISH_SETS } from "../content/service";
 import { suppliers } from "../content/suppliers";
+import { dice } from "../service/dice";
+import { foodBalance } from "../trade/report";
 import type { Command } from "./commands";
 import type { Game } from "./game";
-import { gameInShop, openAt } from "./game.fake";
+import { conditionOf } from "../kitchen/food";
+import { gameInShop, openAt, scenes } from "./game.fake";
+import { loadGame, saveGame } from "./save";
 
-/** The same run every time for a given seed (mulberry32). */
-function dice(seed: number) {
-  let state = seed;
-  const next = () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-  return { chance: next, pick: <T>(from: readonly T[]): T => from[Math.floor(next() * from.length)] };
+const PLACES = ["top", "lower", "crate", "bin", "island", "nowhere"] as const;
+const AMOUNTS = [1, 50, 200, 500, 2000, 0, -5, 0.5, NaN, 1e9];
+const SPOTS = ["fridge", "orders", "crate", "bin", "stove", "book", "island", "sign", "guests", "table", "sink"] as const;
+
+type Luck = ReturnType<typeof dice>;
+
+const has = (game: Game, foodId: string, grams: number) =>
+  game.kitchen.island.contents
+    .filter((each) => each.lot.foodId === foodId && conditionOf(each) !== "Spoiled")
+    .reduce((sum, each) => sum + each.grams, 0) >= grams;
+
+/** Where a player who wants to run a lunch would go now. */
+function wayTo(game: Game, { chance }: Luck): (typeof SPOTS)[number] {
+  const { hands, trays, dish, guests, tableDirty, stove, recipe, shop, orders, crate, island, now } = game.snapshot();
+  const atTable = guests.find(({ place }) => place === null);
+  const potUp = stove.pots.some(({ state }) => state !== "heating");
+  if (hands) return "island";
+  if (dish) return atTable?.state === "seated" && !dish.overdone ? "table" : "bin";
+  if (atTable?.state === "done") return "table";
+  if (guests.some(({ state }) => state === "atDoor") && chance() < 0.7) return "guests";
+  if (trays.length) return stove.servings && stove.pots.length < 2 ? "stove" : "fridge";
+  if (tableDirty) return "table";
+  if (potUp) return "stove";
+  if (game.kitchen.dishes.dirty > 3) return "sink";
+  if (!recipe.taughtBy) return "book";
+  if (!recipe.learned) return "stove";
+  if (!stove.servings && !stove.brothReadyAt && has(game, "onions", 500) && has(game, "beefBones", 1000)) return "stove";
+  if (shop.phase === "morning" && stove.servings && shop.mayOpen && island.trays.length) return "sign";
+  if (crate.contents.length || orders.some((order) => order.receivedAt === null && order.arrivesAt <= now)) return "crate";
+  if (island.contents.length && chance() < 0.6) return "island";
+  return shop.phase === "closed" ? "sign" : "orders";
 }
 
-const PANELS = ["fridge", "orders", "crate", "bin"] as const;
-const PLACES = ["top", "lower", "crate", "bin", "nowhere"] as const;
-const AMOUNTS = [1, 50, 200, 500, 2000, 0, -5, 0.5, NaN, 1e9];
-
-function anyCommand(game: Game, { chance, pick }: ReturnType<typeof dice>): Command {
-  const { orders, fridge, crate, hands } = game.snapshot();
-  // Half the time do something sensible with what is in hand.
-  if (hands && chance() < 0.5) return { type: "put", to: pick(PLACES) };
-  const portions = [...fridge.shelves, crate].flatMap(({ id, contents }) => contents.map((each) => ({ id, each })));
-  const lots = portions.map(({ each }) => each.lot.id);
-  const here = portions.filter(({ id }) => (game.panel === "crate") === (id === "crate"));
-  if (here.length && chance() < 0.3) {
-    const { id, each } = pick(here);
-    return { type: "take", from: id, lotId: each.lot.id, grams: pick([each.grams, Math.ceil(each.grams / 2)]) };
+/** Something a player might well do now. */
+function sensible(game: Game, { chance, pick }: Luck): Command {
+  const { hands, trays, dish, island, fridge, guests, orders, recipe } = game.snapshot();
+  switch (game.panel) {
+    case "guests": {
+      const guest = guests.find(({ state }) => state === "atDoor");
+      if (!guest) return { type: "closePanel" };
+      if (chance() < 0.1) return { type: "turnAway", guestId: guest.id };
+      const wants = game.guests.list.find(({ id }) => id === guest.id)!.wants;
+      return { type: "takeOrder", guestId: guest.id, potId: chance() < 0.9 ? wants : pick(potIds) };
+    }
+    case "sign":
+      if (game.day.phase === "closed" && chance() < 0.5) return { type: "sleep" };
+      if (chance() < 0.1) return pick<Command>([{ type: "closeShop" }, { type: "sleep" }, { type: "helpNextDoor" }]);
+      return { type: "openShop", hours: pick([2, 4]) };
+    case "stove":
+      if (recipe.learned) return chance() < 0.7 ? { type: "cookBroth" } : { type: "closePanel" };
+      return { type: "practise", steps: chance() < 0.6 ? brothSteps : pick([[], brothSteps.toReversed()]) };
+    case "book":
+      return { type: "study" };
+    case "island":
+      if (hands) return { type: "put", to: "island" };
+      if (island.trays.length && !dish && chance() < 0.4) {
+        return { type: "takeTray", from: "island", trayId: pick(island.trays).id };
+      }
+      return { type: "makeTray", potId: pick(potIds) };
+    case "orders": {
+      if (chance() < 0.1) return { type: "study" };
+      const { id, offers } = pick(suppliers);
+      return { type: "placeOrder", supplierId: id, basket: Object.fromEntries(offers.map((offer) => [offer.id, pick([0, 1, 1])])) };
+    }
+    case "crate": {
+      const order = orders.find(({ receivedAt }) => receivedAt === null);
+      if (order && chance() < 0.5) return { type: "receiveOrder", orderId: order.id };
+      if (hands) return { type: "closePanel" };
+      break;
+    }
+    case "bin":
+      if (trays.length && chance() < 0.3) return { type: "putTray", to: "bin", trayId: pick(trays).id };
+      if (dish || chance() < 0.2) return { type: "put", to: "bin" };
+      return { type: "closePanel" };
   }
+  const shelf = pick(fridge.shelves);
+  if (trays.length) return { type: "putTray", to: shelf.id, trayId: pick(trays).id };
+  if (hands) return { type: "put", to: shelf.id };
+  const places = game.panel === "crate" ? [game.snapshot().crate] : fridge.shelves;
+  const here = places.flatMap(({ id, contents }) => contents.map((each) => ({ id, each })));
+  if (!here.length) return { type: "closePanel" };
+  const { id, each } = pick(here);
+  return { type: "take", from: id, lotId: each.lot.id, grams: pick([each.grams, Math.ceil(each.grams / 2)]) };
+}
+
+/** Anything at all, most of it nonsense. */
+function wild(game: Game, { chance, pick }: Luck): Command {
+  // Seldom, for each ends the day.
+  if (chance() < 0.03) return pick<Command>([{ type: "sleep" }, { type: "helpNextDoor" }, { type: "startNextMorning" }]);
+  const { orders, fridge, crate, island, trays, guests } = game.snapshot();
+  const stores = [...fridge.shelves, crate, island];
+  const lots = stores.flatMap(({ contents }) => contents.map(({ lot }) => lot.id));
+  const trayIds = [...stores.flatMap((each) => each.trays), ...trays].map(({ id }) => id);
   const supplier = pick(suppliers);
-  const basket = { [pick(chance() < 0.9 ? supplier.offers : suppliers[0].offers).id]: pick([0, 1, 1, 2, 100, 1.5]) };
   return pick<Command>([
     { type: "take", from: pick(PLACES), lotId: pick([...lots, "no-such-lot"]), grams: pick(AMOUNTS) },
     { type: "take", from: pick(PLACES), lotId: pick([...lots, "no-such-lot"]), grams: pick(AMOUNTS) },
     { type: "put", to: pick(PLACES) },
     { type: "put", to: pick(PLACES) },
-    { type: "placeOrder", supplierId: pick([supplier.id, supplier.id, "nobody"]), basket },
+    { type: "takeTray", from: pick(PLACES), trayId: pick([...trayIds, "no-such-tray"]) },
+    { type: "putTray", to: pick(PLACES), trayId: pick([...trayIds, "no-such-tray"]) },
+    { type: "takeTray", from: "island", trayId: pick([...island.trays.map(({ id }) => id), "no-such-tray"]) },
+    { type: "placeOrder", supplierId: pick([supplier.id, "nobody"]), basket: { [pick(suppliers[0].offers).id]: pick([0, 1, 2, 100, 1.5]) } },
     { type: "receiveOrder", orderId: pick([...orders.map(({ id }) => id), "order-99"]) },
     { type: "waitForDelivery" },
     { type: "setFridge", targetC: pick([1, 3, 10, 0, 11, 2.5]) },
-    { type: "closePanel" },
-    { type: "interact" },
+    { type: "study" },
+    { type: "practise", steps: pick([brothSteps, []]) },
+    { type: "cookBroth" },
+    { type: "makeTray", potId: pick([...potIds, "soup" as PotId]) },
+    { type: "heat" }, { type: "lift" }, { type: "serve" }, { type: "collect" }, { type: "clearTable" }, { type: "wash" },
+    { type: "takeOrder", guestId: pick([...guests.map(({ id }) => id), "nobody"]), potId: pick(potIds) },
+    { type: "turnAway", guestId: pick([...guests.map(({ id }) => id), "nobody"]) },
+    { type: "openShop", hours: pick([2, 4, 0]) }, { type: "closeShop" },
+    { type: "closePanel" }, { type: "interact" },
     { type: "walk", goal: pick([{ x: 6, y: 6 }, { x: 0, y: 0 }, { x: 4, y: 3 }, { x: 99, y: 0 }]) },
   ]);
+}
+
+/** Walks to a spot, and opens it or does what it offers. */
+function visit(game: Game, spot: (typeof SPOTS)[number]): string {
+  if (spot !== "table" && spot !== "sink" && spot !== "guests" && spot !== "stove") {
+    openAt(game, spot);
+    return `${spot} opened`;
+  }
+  if (game.panel) game.dispatch({ type: "closePanel" });
+  game.dispatch({ type: "approach", id: spot });
+  for (let i = 0; i < 400 && game.shopkeeper.site?.id !== spot; i++) game.tick(1 / 60);
+  const label = game.snapshot().prompt?.label ?? "nothing";
+  const reply = game.dispatch({ type: "interact" });
+  return `${label} ${reply.ok ? "ok" : reply.reason}`;
 }
 
 /** What each run came across, as "command result". */
 const seen = new Set<string>();
 
-it.each([1, 2, 3, 4, 5, 6, 7, 8])("loses nothing in 1500 random moves, seed %i", (seed) => {
+function check(game: Game): void {
+  const after = game.snapshot();
+  const { report, fridge, dishes, stove, dish, hands, trays, guests, tableDirty, cashCents } = after;
+  // Every set of dishes is clean, dirty, on the stove, in hand, or on the table.
+  const eating = guests.filter(({ state }) => state === "eating" || state === "done").length;
+  const inUse = stove.pots.length + (dish ? 1 : 0) + eating + (tableDirty ? 1 : 0);
+  const inLine = guests.filter(({ place }) => place !== null).length;
+  const sales = game.cashbook.entries.filter(({ reason }) => reason === "sale").length;
+  const holds = {
+    everyGram: foodBalance(report) === 0,
+    everyCent: report.openingCents - report.spentCents + report.earnedCents === cashCents && cashCents >= 0,
+    everyDish: dishes.clean + dishes.dirty + inUse === DISH_SETS,
+    shelves: fridge.shelves.every(({ grams, limitGrams }) => grams <= limitGrams!),
+    hands: [hands, trays[0], dish].filter(Boolean).length <= 1 && trays.length <= 3,
+    stove: stove.servings >= 0 && stove.pots.length <= 2,
+    guests: inLine <= 2 && guests.length - inLine <= 1,
+    // Nobody pays twice, or for nothing.
+    sales: sales <= game.traysMade,
+  };
+  if (Object.values(holds).includes(false)) expect(holds).toEqual({});
+}
+
+it.each([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])("loses nothing in 1200 random moves, seed %i", (seed) => {
   const luck = dice(seed);
-  const game = gameInShop();
+  let game = gameInShop(seed);
   // $40 never fills a shelf, so every other shopkeeper starts with more.
   if (seed % 2) game.cashbook.record({ id: "gift", at: game.clock.now, reason: "opening", cents: 200_000 });
-  for (let i = 0; i < 1500; i++) {
-    if (!game.panel || luck.chance() < 0.25) openAt(game, luck.pick(PANELS));
+  for (let i = 0; i < 1200; i++) {
+    for (let t = 0; t < 60 && game.work; t++) game.tick(1);
+    if (!game.panel || luck.chance() < 0.5) {
+      seen.add(visit(game, luck.chance() < 0.75 ? wayTo(game, luck) : luck.pick(SPOTS)));
+    }
     if (luck.chance() < 0.3) game.tick(luck.pick([1 / 60, 0.4, 5]));
+    check(game);
 
     const before = JSON.stringify(game.snapshot());
-    const command = anyCommand(game, luck);
+    const command = luck.chance() < 0.8 ? sensible(game, luck) : wild(game, luck);
     const reply = game.dispatch(command);
-    const after = game.snapshot();
     seen.add(`${command.type} ${reply.ok ? "ok" : reply.reason}`);
-    if (!reply.ok) expect(JSON.stringify(after)).toBe(before);
+    if (!reply.ok && JSON.stringify(game.snapshot()) !== before) expect(command).toBe("refused without a change");
+    check(game);
 
-    const { report, fridge } = after;
-    expect(report.storedGrams + report.carriedGrams + report.binnedGrams).toBe(report.receivedGrams);
-    expect(report.openingCents - report.spentCents).toBe(report.cashCents);
-    expect(after.cashCents).toBeGreaterThanOrEqual(0);
-    for (const { grams, limitGrams } of fridge.shelves) expect(grams).toBeLessThanOrEqual(limitGrams!);
+    if (luck.chance() < 0.02) {
+      // Saved and read back, the game is the same, and goes on the same.
+      if (game.panel && !game.work) game.dispatch({ type: "closePanel" });
+      const data = JSON.parse(JSON.stringify(saveGame(game)));
+      const copy = loadGame(data, scenes)!;
+      copy.panel = game.panel;
+      for (const each of [game, copy]) for (let t = 0; t < 40; t++) each.tick(0.5);
+      expect(copy.snapshot()).toEqual(game.snapshot());
+      game = copy;
+    }
   }
-});
+}, 30_000);
 
 it("came across every result worth meeting", () => {
   for (const wanted of [
     "take ok", "take handsFull", "take badAmount", "take notFound",
     "put ok", "put handsEmpty", "put noRoom", "put notFound",
+    "takeTray ok", "takeTray notFound", "takeTray handsFull", "putTray ok", "putTray handsEmpty", "putTray notFound",
     "placeOrder ok", "placeOrder tooExpensive", "placeOrder emptyOrder", "placeOrder badAmount",
     "receiveOrder ok", "receiveOrder notFound", "setFridge ok", "setFridge badAmount",
-  ]) expect(seen).toContain(wanted);
+    "study ok", "practise ok", "practise badSteps", "cookBroth ok", "cookBroth missingFood", "cookBroth stoveFull",
+    "makeTray ok", "makeTray missingFood", "takeOrder ok", "turnAway ok",
+    "Heat the pot ok", "Lift the pot ok", "Serve ok", "Take payment ok", "Clear the table ok", "Wash up ok",
+    "openShop ok", "openShop noBroth", "closeShop ok", "sleep ok", "helpNextDoor ok", "startNextMorning ok",
+  ]) expect([...seen]).toContain(wanted);
 });

@@ -3,6 +3,7 @@
 import { suppliers } from "../game/content/suppliers";
 import type { GameSnapshot } from "../game/core/snapshot";
 import { orderState, type OrderState } from "../game/trade/orderBook";
+import { foodBalance } from "../game/trade/report";
 import { dollars, weight, when } from "./format";
 import { ignoreHeldEnter } from "./keys";
 import styles from "./StockReport.module.css";
@@ -54,12 +55,12 @@ function Sums({ caption, rows }: Readonly<{ caption: string; rows: readonly Row[
  */
 export function StockReport({ game }: { game: GameSnapshot }) {
   const { report, orders, now } = game;
-  const { receivedGrams, storedGrams, carriedGrams, binnedGrams } = report;
+  const { receivedGrams, storedGrams, carriedGrams, heatingGrams, usedGrams, binnedGrams } = report;
   const uncollected = orders
     .filter((order) => orderState(order, now) !== "received")
     .flatMap(({ lines }) => lines)
     .reduce((sum, { grams }) => sum + grams, 0);
-  const missing = receivedGrams - storedGrams - carriedGrams - binnedGrams;
+  const missing = foodBalance(report);
   const ofReceived = receivedGrams
     ? `${share(binnedGrams, receivedGrams)} of received`
     : undefined;
@@ -74,8 +75,10 @@ export function StockReport({ game }: { game: GameSnapshot }) {
         rows={[
           ["Paid for, not collected yet", weight(uncollected)],
           ["Received", weight(receivedGrams)],
-          ["In the fridge and the crate", weight(storedGrams)],
+          ["Stored in the shop", weight(storedGrams)],
           ["In hand", weight(carriedGrams)],
+          ["On the stove", weight(heatingGrams)],
+          ["Cooked and served", weight(usedGrams)],
           ["Thrown away", weight(binnedGrams), ofReceived],
         ]}
       />
@@ -85,6 +88,7 @@ export function StockReport({ game }: { game: GameSnapshot }) {
         rows={[
           ["Started with", dollars(report.openingCents)],
           ["Spent on orders", dollars(report.spentCents)],
+          ["Earned", dollars(report.earnedCents)],
           ["Cash now", dollars(report.cashCents)],
         ]}
       />

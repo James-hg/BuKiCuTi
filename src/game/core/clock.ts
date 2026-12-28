@@ -1,10 +1,10 @@
 const MINUTES_PER_DAY = 24 * 60;
-/** Real seconds one game minute lasts. */
-const SECONDS_PER_MINUTE = 0.5;
+
+export type ClockData = Readonly<{ now: number; spare: number }>;
 
 /** The one clock. Everything in the game happens on whole game minutes. */
 export class Clock {
-  /** Real seconds since the last whole game minute. */
+  /** The part of the next game minute that has already passed, from 0 to 1. */
   private spare = 0;
 
   /** `now` counts game minutes from midnight at the start of day 1. */
@@ -18,16 +18,31 @@ export class Clock {
     return this.now % MINUTES_PER_DAY;
   }
 
-  /** How many game minutes are due after `seconds` more of play. */
-  minutesDue(seconds: number): number {
+  /** When it is next `minuteOfDay`, never now. */
+  next(minuteOfDay: number): number {
+    const today = this.now - this.minuteOfDay + minuteOfDay;
+    return today > this.now ? today : today + MINUTES_PER_DAY;
+  }
+
+  /** How many game minutes are due after `seconds` more, at `secondsPerMinute`. */
+  minutesDue(seconds: number, secondsPerMinute: number): number {
     if (!Number.isFinite(seconds) || seconds <= 0) return 0;
-    this.spare += seconds;
-    const due = Math.floor(this.spare / SECONDS_PER_MINUTE);
-    this.spare -= due * SECONDS_PER_MINUTE;
+    this.spare += seconds / secondsPerMinute;
+    const due = Math.floor(this.spare);
+    this.spare -= due;
     return due;
   }
 
   passMinute(): void {
     this.now += 1;
+  }
+
+  save(): ClockData {
+    return { now: this.now, spare: this.spare };
+  }
+
+  load({ now, spare }: ClockData): void {
+    this.now = now;
+    this.spare = spare;
   }
 }

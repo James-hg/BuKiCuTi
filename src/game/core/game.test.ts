@@ -245,9 +245,12 @@ describe("a new game", () => {
       receivedGrams: 0,
       storedGrams: 0,
       carriedGrams: 0,
+      heatingGrams: 0,
+      usedGrams: 0,
       binnedGrams: 0,
       openingCents: 4000,
       spentCents: 0,
+      earnedCents: 0,
       cashCents: 4000,
     });
   });

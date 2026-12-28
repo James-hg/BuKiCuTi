@@ -1,12 +1,18 @@
 import { ROOM_C } from "../content/newGame";
 import { wearPerMinute } from "./food";
-import type { Storage } from "./storage";
+import type { Storage, StorageData } from "./storage";
 
 /** Degrees the inside can change in a minute. */
 const COOLING_C = 0.1;
 const WARMING_C = 0.1;
 export const COLDEST_C = 1;
 export const WARMEST_C = 10;
+
+export type FridgeData = Readonly<{
+  targetC: number;
+  actualC: number;
+  shelves: readonly StorageData[];
+}>;
 
 export class Fridge {
   actualC: number;
@@ -25,6 +31,19 @@ export class Fridge {
     this.actualC = towards(this.actualC, goal);
     const wear = wearPerMinute(this.actualC);
     for (const shelf of this.shelves) shelf.wearBy(wear);
+  }
+
+  save(): FridgeData {
+    const { targetC, actualC, shelves } = this;
+    return { targetC, actualC, shelves: shelves.map((shelf) => shelf.save()) };
+  }
+
+  /** Its door is shut: nobody has it open in a game just loaded. */
+  load({ targetC, actualC, shelves }: FridgeData): void {
+    this.targetC = targetC;
+    this.actualC = actualC;
+    this.doorOpen = false;
+    this.shelves.forEach((shelf, i) => shelf.load(shelves[i]));
   }
 }
 

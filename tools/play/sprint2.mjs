@@ -160,7 +160,7 @@ const STEPS = [
       await reads(
         "Paid for, not collected yet 0 g",
         "Received 3 kg",
-        "In the fridge and the crate 2.8 kg",
+        "Stored in the shop 2.8 kg",
         "In hand 0 g",
         "Thrown away 200 g 7% of received",
         "Every gram is accounted for.",

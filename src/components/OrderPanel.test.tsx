@@ -167,6 +167,9 @@ describe("the order sheet", () => {
       ["Mushrooms, 500 g", "$4.00", "$0.80 per 100 g", "−", "0", "+"],
       ["Mushrooms, 2 kg", "$14.00", "$0.70 per 100 g", "−", "0", "+"],
       ["Napa cabbage, 1 kg", "$3.00", "$0.30 per 100 g", "−", "0", "+"],
+      ["Sliced beef, 500 g", "$12.00", "$2.40 per 100 g", "−", "0", "+"],
+      ["Onions, 1 kg", "$1.50", "$0.15 per 100 g", "−", "0", "+"],
+      ["Beef bones, 1 kg", "$3.00", "$0.30 per 100 g", "−", "0", "+"],
     ]);
   });
 
@@ -177,8 +180,8 @@ describe("the order sheet", () => {
   it("has named buttons that submit nothing, act once on a held Enter, and stay focusable", () => {
     const made = sheet(atDesk());
     const buttons = html.match(/<button[^>]*>/g)!;
-    // Six steppers, Place order and Close.
-    expect(buttons).toHaveLength(8);
+    // Twelve steppers, Place order and Close.
+    expect(buttons).toHaveLength(14);
     expect(buttons.every((button) => button.includes('type="button"'))).toBe(true);
     expect(html).not.toMatch(/<button[^>]*\sdisabled/);
     const names = Object.values(NAMES).slice(0, 3);
@@ -191,7 +194,7 @@ describe("the order sheet", () => {
     const panel = renderToStaticMarkup(
       <OrderPanel game={atDesk().snapshot()} dispatch={() => ({ ok: true })} />,
     );
-    expect(counts(panel)).toEqual([0, 0, 0]);
+    expect(counts(panel)).toEqual([0, 0, 0, 0, 0, 0]);
     expect(panel).toContain("Nothing on the way.");
     expect(spoken(panel)).toEqual([]);
   });
@@ -241,7 +244,7 @@ describe("placing an order", () => {
     const bar = renderToStaticMarkup(<StatusBar game={made.snapshot} />);
     expect(texts(bar, "p").flat()).toContain("$23.00");
     expect(sums(made.html)).toEqual(["$0.00", "$23.00", "$23.00"]);
-    expect(counts(made.html)).toEqual([0, 0, 0]);
+    expect(counts(made.html)).toEqual([0, 0, 0, 0, 0, 0]);
     expect(status(made.html)).toBe("Order placed. Harbour Produce arrives 9:05 AM.");
     expect(rows(made.html)).toEqual([["Harbour Produce", "Arrives 9:05 AM"]]);
     // Up to the report, which has rows of its own.
@@ -265,7 +268,7 @@ describe("placing an order", () => {
     const after = made.press("Place order");
     expect(after.basket).toEqual(form.basket);
     expect(status(sheet(game, after).html)).toBe("The order was not placed.");
-    expect(counts(sheet(game, after).html)).toEqual([0, 1, 0]);
+    expect(counts(sheet(game, after).html)).toEqual([0, 1, 0, 0, 0, 0]);
     expect(game.snapshot().orders).toEqual([]);
     expect(game.snapshot().cashCents).toBe(4000);
     // The words go once the basket changes.
@@ -297,7 +300,7 @@ describe("placing an order", () => {
     const after = made.choose("valley");
     expect(after).toEqual(emptyForm("valley"));
     const valley = sheet(game, after).html;
-    expect(counts(valley)).toEqual([0, 0, 0]);
+    expect(counts(valley)).toEqual([0, 0, 0, 0, 0, 0]);
     expect(valley).toContain("$3.25");
   });
 
@@ -307,7 +310,7 @@ describe("placing an order", () => {
     const form = filled(game, { "valley-napa-cabbage-1kg": 3 }, "valley");
     until(game, at(12));
     const { html } = sheet(game, form);
-    expect(counts(html)).toEqual([0, 0, 3]);
+    expect(counts(html)).toEqual([0, 0, 3, 0, 0, 0]);
     expect(html).toMatch(/<input[^>]*checked=""[^>]*value="valley"|<input[^>]*value="valley"[^>]*checked=""/);
     expect(sums(html)).toEqual(["$7.20", "$36.00", "$28.80"]);
   });
@@ -334,7 +337,7 @@ describe("placing an order", () => {
     expect(made.press("One fewer: Mushrooms, 500 g")).toEqual(emptyForm("harbour"));
     const one = sheet(game, made.press("One more: Mushrooms, 500 g"));
     expect(one.button("One fewer: Mushrooms, 500 g").props["aria-disabled"]).toBe(false);
-    expect(counts(sheet(game, one.press("One fewer: Mushrooms, 500 g")).html)).toEqual([0, 0, 0]);
+    expect(counts(sheet(game, one.press("One fewer: Mushrooms, 500 g")).html)).toEqual([0, 0, 0, 0, 0, 0]);
   });
 });
 
@@ -429,7 +432,7 @@ describe("what is coming", () => {
       <OrderPanel game={game.snapshot()} dispatch={(command) => game.dispatch(command)} />,
     );
     expect(rows(panel)).toHaveLength(1);
-    expect(counts(panel)).toEqual([0, 0, 0]);
+    expect(counts(panel)).toEqual([0, 0, 0, 0, 0, 0]);
   });
 
   it("orders with food in hand, which stays there", () => {

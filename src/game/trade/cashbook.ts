@@ -2,7 +2,7 @@
 export type CashEntry = Readonly<{
   id: string;
   at: number;
-  reason: "opening" | "order";
+  reason: "opening" | "order" | "sale" | "cafe";
   cents: number;
 }>;
 
@@ -31,5 +31,9 @@ export class Cashbook {
       throw new Error(`Cash entry ${entry.id} is already in the book`);
     }
     this.list = [...this.list, entry];
+  }
+
+  load(entries: readonly CashEntry[]): void {
+    this.list = [...entries];
   }
 }
