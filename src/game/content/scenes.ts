@@ -41,7 +41,7 @@ export const street: Scene = Object.freeze({
 /** The door's own cell. It is blocked, and left through from the spawn. */
 const shopExit = cell(2, 7);
 
-/** The spots drawn in the shop. Those not in `shop.sites` cannot be used yet. */
+/** The spots in the shop besides its door and the fridge. */
 export const shopSpots: Readonly<Record<"orders" | "crate" | "bin", Site>> = Object.freeze({
   /** The writing desk, against the left wall. */
   orders: Object.freeze({
@@ -93,5 +93,7 @@ export const shop: Scene = Object.freeze({
       label: "Inspect fridge",
     }),
     shopSpots.orders,
+    shopSpots.crate,
+    shopSpots.bin,
   ]),
 });

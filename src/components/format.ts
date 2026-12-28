@@ -9,9 +9,12 @@ export const dollars = (cents: number): string => money.format(cents / 100 || 0)
 export const weight = (grams: number): string =>
   grams < 1000 ? `${grams} g` : `${grams / 1000} kg`;
 
-/** How long something takes. */
-export const duration = (minutes: number): string =>
-  minutes % 60 ? `${minutes} min` : `${minutes / 60} h`;
+/** How long something takes: "45 min", "2 h" or "3 h 20 min". */
+export function duration(minutes: number): string {
+  const [hours, rest] = [Math.floor(minutes / 60), minutes % 60];
+  if (!hours) return `${rest} min`;
+  return rest ? `${hours} h ${rest} min` : `${hours} h`;
+}
 
 /** A time on the clock, from the minutes since midnight. */
 export function timeOfDay(minute: number): string {

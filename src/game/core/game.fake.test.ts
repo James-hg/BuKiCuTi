@@ -11,9 +11,10 @@ describe("the furnished shop", () => {
     expect(furnishedShop.blocked).toBe(shop.blocked);
   });
 
-  it("adds only the spots the shop does not offer yet", () => {
-    // S2-005 put the desk into shop.sites.
-    expect(ids(furnish(shop).sites)).toEqual(["exit", "fridge", "orders", "crate", "bin"]);
-    expect(ids(furnish(furnishedShop).sites)).toEqual(ids(furnishedShop.sites));
+  it("adds only the spots a shop does not offer yet", () => {
+    const deskOnly = { ...shop, sites: shop.sites.slice(0, 3) };
+    expect(ids(furnish(deskOnly).sites)).toEqual(["exit", "fridge", "orders", "crate", "bin"]);
+    // The real shop offers them all.
+    expect(furnish(shop).sites).toEqual(shop.sites);
   });
 });

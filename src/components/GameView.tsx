@@ -8,22 +8,27 @@ import {
   useState,
   type ComponentType,
 } from "react";
+import { createPortal } from "react-dom";
 import { refuse } from "@/game/core/commands";
 import type { Panel } from "@/game/core/snapshot";
 import { mountGame } from "@/game/renderer/mount";
+import { BinPanel } from "./BinPanel";
 import { CarriedItem } from "./CarriedItem";
+import { CratePanel } from "./CratePanel";
 import { FridgePanel } from "./FridgePanel";
 import styles from "./GameView.module.css";
 import { OrderPanel } from "./OrderPanel";
 import type { Dispatch, PanelProps } from "./panels";
 import { Prompt } from "./Prompt";
-import { StatusBar } from "./StatusBar";
+import { DoorNews, StatusBar } from "./StatusBar";
 import { NO_UI, nextUi } from "./uiState";
 
-/** What is drawn for each open panel. One with no entry draws nothing. */
-const PANELS: Partial<Record<Panel, ComponentType<PanelProps>>> = {
+/** What is drawn for each open panel. */
+const PANELS: Record<Panel, ComponentType<PanelProps>> = {
   fridge: FridgePanel,
   orders: OrderPanel,
+  crate: CratePanel,
+  bin: BinPanel,
 };
 
 /**
@@ -36,6 +41,12 @@ export function GameView() {
   const [error, setError] = useState<string | null>(null);
   const [{ ui, takeFocus }, update] = useReducer(nextUi, NO_UI);
   const gameRef = useRef<ReturnType<typeof mountGame> | null>(null);
+  /** The open sheet's dialog. */
+  const [sheet, setSheet] = useState<HTMLDialogElement | null>(null);
+  const findSheet = useCallback(
+    (node: HTMLElement | null) => setSheet(node?.querySelector("dialog") ?? null),
+    [],
+  );
 
   useEffect(() => {
     const host = hostRef.current;
@@ -105,7 +116,15 @@ export function GameView() {
           {ui.hands && <CarriedItem hands={ui.hands} />}
         </div>
       )}
-      {ui && OpenPanel && <OpenPanel key={ui.panel} game={ui} dispatch={dispatch} />}
+      {ui && OpenPanel && (
+        <div key={ui.panel} ref={findSheet}>
+          <OpenPanel game={ui} dispatch={dispatch} />
+        </div>
+      )}
+      {/* A modal sheet hides the bar from screen readers, so arrivals are said
+          inside it. The order sheet says its own. */}
+      {ui?.panel && ui.panel !== "orders" && sheet &&
+        createPortal(<DoorNews game={ui} />, sheet)}
     </main>
   );
 }

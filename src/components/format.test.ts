@@ -26,9 +26,10 @@ it.each([
 it.each([
   [30, "30 min"],
   [60, "1 h"],
-  [90, "90 min"],
+  [90, "1 h 30 min"],
   [120, "2 h"],
   [480, "8 h"],
+  [1445, "24 h 5 min"],
 ])("says %i minutes take %s", (minutes, text) => {
   expect(duration(minutes)).toBe(text);
 });

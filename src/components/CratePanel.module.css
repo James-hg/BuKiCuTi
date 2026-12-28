@@ -1,0 +1,65 @@
+/* The orders at the door. The sheet is Sheet.module.css, the crate's lots StorageList's. */
+.hand {
+  margin-top: 8px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.hand:empty {
+  margin-top: 0;
+}
+
+.heading {
+  margin-top: 16px;
+  padding-bottom: 4px;
+  border-bottom: 1px dashed rgb(22 60 52 / 45%);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.125rem;
+}
+
+.orders,
+.lines {
+  list-style: none;
+}
+
+.order {
+  padding-top: 12px;
+}
+
+.from {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.name {
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.came {
+  font-size: 0.875rem;
+}
+
+.check {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 8px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--pine);
+  color: var(--paper);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.check:focus-visible {
+  outline: 3px solid var(--terracotta);
+  outline-offset: 2px;
+}
+
+.note {
+  margin-top: 16px;
+}

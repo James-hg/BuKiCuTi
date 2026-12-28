@@ -1,9 +1,9 @@
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { addStarterStock } from "../game/content/starterStock";
 import type { Game } from "../game/core/game";
 import { gameInShop, openAt } from "../game/core/game.fake";
+import { stockFridge } from "../game/kitchen/lot.fake";
 import { ignoreHeldEnter } from "./keys";
 import { emptyForm, OrderPanel, OrderSheet, type OrderForm } from "./OrderPanel";
 import { Sheet } from "./Sheet";
@@ -426,7 +426,7 @@ describe("what is coming", () => {
 
   it("orders with food in hand, which stays there", () => {
     const game = gameInShop();
-    addStarterStock(game.kitchen);
+    stockFridge(game.kitchen);
     openAt(game, "fridge");
     expect(
       game.dispatch({ type: "take", from: "top", lotId: "mushroom-01", grams: 200 }),

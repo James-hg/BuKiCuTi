@@ -1,10 +1,9 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { addStarterStock } from "../game/content/starterStock";
 import type { Command } from "../game/core/commands";
 import type { Game } from "../game/core/game";
 import { gameInShop, openAt } from "../game/core/game.fake";
-import { mushrooms } from "../game/kitchen/lot.fake";
+import { mushrooms, stockFridge } from "../game/kitchen/lot.fake";
 import { FridgePanel, turnDial } from "./FridgePanel";
 
 // Opening, closing, focus and the amount row need a real dialog: those are
@@ -13,7 +12,7 @@ import { FridgePanel, turnDial } from "./FridgePanel";
 /** A game with the fridge open on the starter stock, or with bare shelves. */
 function open({ stocked = true } = {}): Game {
   const game = gameInShop();
-  if (stocked) addStarterStock(game.kitchen);
+  if (stocked) stockFridge(game.kitchen);
   openAt(game, "fridge");
   return game;
 }

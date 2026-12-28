@@ -3,20 +3,23 @@ import { describe, expect, it } from "vitest";
 import figure from "../../../public/art/figure.json";
 import table from "../../../public/art/sprites.json";
 import { shop, shopSpots } from "../content/scenes";
-import { cellCenter } from "../world/grid";
+import { cellCenter, toCell } from "../world/grid";
+import { isWalkable } from "../world/path";
 import type { Point } from "../types";
 import { loadFakeArt } from "./art.fake";
 import { createGlow, FRIDGE_FRAME, isDoorHit, isFridgeHit } from "./door";
 import { raised } from "./ink";
-import { EXIT_FRAME } from "./kitchen";
-import { project } from "./projection";
+import { corners, EXIT_FRAME, PIECES } from "./kitchen";
+import { project, unproject } from "./projection";
 import { drawShop, setCrateFull } from "./shop";
-import { SPOT_ART } from "./spots";
+import { createCrateGlow, FULL_CRATE, SPOT_ART, type SpotArt } from "./spots";
 import { addToStreet } from "./street";
 
 loadFakeArt();
 
 const ids = ["orders", "crate", "bin"] as const;
+/** The art of each spot with the most showing: the delivery corner with its boxes. */
+const art = (id: (typeof ids)[number]): SpotArt => (id === "crate" ? FULL_CRATE : SPOT_ART[id]);
 const at = (x: number, y: number, up = 0) => raised(x, y, up);
 
 /** Points on the paint of each piece: its tops, south and east faces. */
@@ -90,18 +93,32 @@ function* everyPixel(): Generator<Point> {
 
 describe("tapping a spot", () => {
   it.each(cases(PAINT))("takes a tap on %s: %s", (id, _, px) => {
-    expect(SPOT_ART[id].isHit(px)).toBe(true);
+    expect(art(id).isHit(px)).toBe(true);
   });
 
   it.each(cases(BESIDE))("leaves %s alone just %s", (id, _, px) => {
-    expect(SPOT_ART[id].isHit(px)).toBe(false);
+    expect(art(id).isHit(px)).toBe(false);
+  });
+
+  it.each(PAINT.crate.slice(0, 4))("takes a tap on the bare pallet: %s", (_, px) => {
+    expect(SPOT_ART.crate.isHit(px)).toBe(true);
+  });
+
+  it.each([
+    ["the top box would be", at(4.66, 7.68, 46)],
+    ["the back west box would be", at(4.3, 7.3, 30)],
+    ["the front west box would be", at(4.3, 7.72, 23)],
+  ])("lets a tap where %s through to the floor behind the bare pallet", (_, px) => {
+    expect([SPOT_ART.crate.isHit(px), FULL_CRATE.isHit(px)]).toEqual([false, true]);
+    // And that floor is somewhere to walk.
+    expect(isWalkable(shop, toCell(unproject(px)))).toBe(true);
   });
 
   it("never takes one tap for two things", () => {
     const shared = new Set<string>();
     for (const px of everyPixel()) {
       const hits = [
-        ...ids.filter((id) => SPOT_ART[id].isHit(px)),
+        ...ids.filter((id) => art(id).isHit(px)),
         ...(isDoorHit(exit.cell, px, EXIT_FRAME) ? ["exit"] : []),
         ...(isFridgeHit(fridge.cell, px) ? ["fridge"] : []),
       ];
@@ -124,6 +141,9 @@ const boxCorners = (id: (typeof ids)[number]) => {
 };
 
 const shapeOf = (points: readonly Point[]) => new Polygon(points.flatMap(({ x, y }) => [x, y]));
+
+/** The pallet and every box on it, as corners on screen. */
+const PILE = [PIECES["shop-boxes"]].flat().flatMap(corners);
 
 /** Every px of the painted shopkeeper, from their feet. */
 const PAINTED = figure.flatMap((row, y) =>
@@ -184,6 +204,31 @@ describe("a spot's outline", () => {
     }
   });
 
+  it("goes round the pallet and all the boxes together once they are there", () => {
+    const { outline } = FULL_CRATE;
+    for (const turn of outline) {
+      expect(PILE.some(({ x, y }) => Math.hypot(x - turn.x, y - turn.y) < 0.001)).toBe(true);
+    }
+    const middle = {
+      x: outline.reduce((sum, { x }) => sum + x, 0) / outline.length,
+      y: outline.reduce((sum, { y }) => sum + y, 0) / outline.length,
+    };
+    const shape = shapeOf(outline);
+    const outside = PILE.filter(
+      ({ x, y }) => !shape.contains(x + (middle.x - x) * 0.01, y + (middle.y - y) * 0.01),
+    );
+    expect(outside).toEqual([]);
+  });
+
+  it("goes round the boxes without crossing whoever stands at the crate", () => {
+    const feet = project(cellCenter(shopSpots.crate.approach));
+    const shape = shapeOf(FULL_CRATE.outline);
+    const across = PAINTED.filter(({ x, y }) =>
+      AROUND.some(([right, down]) => shape.contains(feet.x + x + right, feet.y + y + down)),
+    );
+    expect(across).toEqual([]);
+  });
+
   it.each(ids)("is drawn along that path round %s, and not filled", (id) => {
     const { art, setReady } = createGlow(SPOT_ART[id].outline);
     setReady(true);
@@ -197,6 +242,59 @@ describe("a spot's outline", () => {
     const middleX = turns.reduce((sum, { x }) => sum + x, 0) / turns.length;
     const middleY = turns.reduce((sum, { y }) => sum + y, 0) / turns.length;
     expect(drawn.containsPoint({ x: middleX, y: middleY })).toBe(false);
+  });
+
+  describe("at the delivery corner", () => {
+    /** Which of its two outlines is lit: the bare pallet's, the boxes', or neither. */
+    const lit = ({ art }: ReturnType<typeof createCrateGlow>) =>
+      ["bare", "boxes"].filter(
+        (_, i) => (art.children[i] as Container).getChildByLabel("outline")!.visible,
+      );
+
+    it("shows one outline, for what is there, and changes it while lit", () => {
+      const glow = createCrateGlow();
+      expect(lit(glow)).toEqual([]);
+      glow.setReady(true);
+      expect(lit(glow)).toEqual(["bare"]);
+      glow.setFull(true);
+      expect(lit(glow)).toEqual(["boxes"]);
+      glow.setFull(false);
+      expect(lit(glow)).toEqual(["bare"]);
+      glow.setReady(false);
+      glow.setFull(true);
+      expect(lit(glow)).toEqual([]);
+      glow.setReady(true);
+      expect(lit(glow)).toEqual(["boxes"]);
+    });
+
+    it("draws the bare outline round the pallet and the other round the boxes", () => {
+      const glow = createCrateGlow();
+      const top = at(4.66, 7.68, 46);
+      for (const [i, holdsTheTop] of [false, true].entries()) {
+        const flash = (glow.art.children[i] as Container).getChildByLabel("flash") as Graphics;
+        expect(flash.containsPoint(top)).toBe(holdsTheTop);
+        expect(flash.containsPoint(at(4.5, 7.5, 10))).toBe(true);
+      }
+    });
+
+    it("flashes over what is there, and the flash fades", () => {
+      const glow = createCrateGlow();
+      const flashing = () =>
+        glow.art.children.map((child) => (child as Container).getChildByLabel("flash")!.visible);
+      glow.setFull(true);
+      glow.flash();
+      expect(flashing()).toEqual([false, true]);
+      glow.tick(1);
+      expect(flashing()).toEqual([false, false]);
+      glow.setFull(false);
+      glow.flash();
+      expect(flashing()).toEqual([true, false]);
+    });
+
+    it("sorts where the pallet's own glow would", () => {
+      expect(createCrateGlow().art.zIndex).toBe(createGlow(SPOT_ART.crate.outline).art.zIndex);
+      expect(createCrateGlow().art.zIndex).toBe(createGlow(FULL_CRATE.outline).art.zIndex);
+    });
   });
 
   it("is nothing like the fridge's, which stays as it was", () => {
@@ -225,11 +323,15 @@ describe("a spot's view", () => {
     expect((bottom - top) * (342 / 904)).toBeLessThan(800 * 0.3 - 48);
   });
 
+  it("does not change as the boxes come and go", () => {
+    expect(FULL_CRATE.view).toEqual(SPOT_ART.crate.view);
+  });
+
   it("cannot be changed", () => {
     expect(Object.isFrozen(SPOT_ART)).toBe(true);
-    for (const id of ids) {
-      const { outline, view } = SPOT_ART[id];
-      expect([SPOT_ART[id], outline, view, ...outline].every((part) => Object.isFrozen(part))).toBe(true);
+    for (const spot of [SPOT_ART.orders, SPOT_ART.crate, FULL_CRATE, SPOT_ART.bin]) {
+      const { outline, view } = spot;
+      expect([spot, outline, view, ...outline].every((part) => Object.isFrozen(part))).toBe(true);
     }
   });
 });
