@@ -80,14 +80,17 @@ const food = (
 ) => ({
   "Paid for, not collected yet": uncollected,
   Received: received,
-  "In the fridge and the crate": stored,
+  "Stored in the shop": stored,
   "In hand": inHand,
+  "On the stove": "0 g",
+  "Cooked and served": "0 g",
   "Thrown away": thrownAway,
 });
 
 const cash = (spent: string, now: string) => ({
   "Started with": "$40.00",
   "Spent on orders": spent,
+  Earned: "$0.00",
   "Cash now": now,
 });
 

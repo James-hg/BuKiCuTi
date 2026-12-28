@@ -354,7 +354,7 @@ describe("a shelf's limit", () => {
   });
 
   it("is judged as the game judges it", () => {
-    const shelf = { id: "top", name: "Top shelf", grams: 2501, limitGrams: 3000, contents: [] };
+    const shelf = { id: "top", name: "Top shelf", grams: 2501, limitGrams: 3000, contents: [], trays: [] };
     expect(shortOfRoom(shelf, mushrooms(499))).toBeNull();
     expect(shortOfRoom(shelf, mushrooms(500))).toBe("Needs 500 g, 499 g free.");
     expect(shortOfRoom({ ...shelf, limitGrams: null }, mushrooms(5000))).toBeNull();

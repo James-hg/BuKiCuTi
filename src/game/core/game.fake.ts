@@ -1,11 +1,11 @@
-import { shop, shopSpots } from "../content/scenes";
+import { serviceSpots, shop, shopSpots, street } from "../content/scenes";
 import type { ObjectId, Scene } from "../types";
 import type { Panel } from "./snapshot";
 import { Game } from "./game";
 
 /** For tests: `scene` with each spot it does not yet offer added to its sites. */
 export function furnish(scene: Scene): Scene {
-  const missing = Object.values(shopSpots).filter(
+  const missing = [...Object.values(shopSpots), ...Object.values(serviceSpots)].filter(
     (spot) => !scene.sites.some((site) => site.id === spot.id),
   );
   return { ...scene, sites: [...scene.sites, ...missing] };
@@ -14,9 +14,12 @@ export function furnish(scene: Scene): Scene {
 /** For tests: the shop with every spot in use, before the real one has them. */
 export const furnishedShop: Scene = furnish(shop);
 
+/** For tests: both scenes, the shop furnished. */
+export const scenes = { street, shop: furnishedShop };
+
 /** For tests: a new game with the shopkeeper on the mat of the furnished shop. */
-export function gameInShop(): Game {
-  const game = new Game();
+export function gameInShop(seed = 1): Game {
+  const game = new Game(seed, scenes);
   game.shopkeeper.enter(furnishedShop, furnishedShop.spawn);
   return game;
 }

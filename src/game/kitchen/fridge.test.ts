@@ -4,8 +4,8 @@ import { Kitchen } from "./kitchen";
 import { mushrooms } from "./lot.fake";
 import { Storage } from "./storage";
 
-const pass = (what: { passMinute(): void }, minutes: number) => {
-  for (let i = 0; i < minutes; i++) what.passMinute();
+const pass = (what: { passMinute(now: number): void }, minutes: number) => {
+  for (let i = 1; i <= minutes; i++) what.passMinute(i);
 };
 const newFridge = () => new Fridge("Fridge 01", [new Storage("top", "Top shelf", 3000)], 3);
 

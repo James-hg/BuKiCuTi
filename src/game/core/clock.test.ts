@@ -15,22 +15,22 @@ it("reads the day and the time of day", () => {
 
 it("owes a minute for every half second, and keeps what is left over", () => {
   const clock = new Clock(0);
-  expect(clock.minutesDue(0.25)).toBe(0);
-  expect(clock.minutesDue(0.25)).toBe(1);
-  expect(clock.minutesDue(1.75)).toBe(3);
-  expect(clock.minutesDue(0.25)).toBe(1);
+  expect(clock.minutesDue(0.25, 0.5)).toBe(0);
+  expect(clock.minutesDue(0.25, 0.5)).toBe(1);
+  expect(clock.minutesDue(1.75, 0.5)).toBe(3);
+  expect(clock.minutesDue(0.25, 0.5)).toBe(1);
 });
 
 it.each([0, -1, NaN, Infinity, -Infinity])("owes nothing for %d seconds, and forgets nothing", (seconds) => {
   const clock = new Clock(0);
-  clock.minutesDue(0.25);
-  expect(clock.minutesDue(seconds)).toBe(0);
-  expect(clock.minutesDue(0.25)).toBe(1);
+  clock.minutesDue(0.25, 0.5);
+  expect(clock.minutesDue(seconds, 0.5)).toBe(0);
+  expect(clock.minutesDue(0.25, 0.5)).toBe(1);
 });
 
 it("only moves when a minute passes", () => {
   const clock = new Clock(1439);
-  clock.minutesDue(10);
+  clock.minutesDue(10, 0.5);
   expect(clock.now).toBe(1439);
   clock.passMinute();
   expect([clock.day, clock.minuteOfDay]).toEqual([2, 0]);

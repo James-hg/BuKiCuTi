@@ -1,17 +1,56 @@
+import type { PotId } from "../content/menu";
+import type { DishesData } from "../kitchen/dishes";
 import type { Portion } from "../kitchen/food";
+import type { RecipeData } from "../kitchen/recipe";
+import type { Dish, PotState } from "../kitchen/stove";
+import type { Tray } from "../kitchen/tray";
+import type { Phase } from "../service/day";
+import type { GuestState } from "../service/guests";
+import type { DayResult } from "../service/result";
 import type { Order } from "../trade/orderBook";
 import type { Report } from "../trade/report";
 import type { ObjectId, SceneId, Site } from "../types";
 
-/** The open panel. Each opens at the spot of the same name. The table has none. */
-export type Panel = Exclude<ObjectId, "entry" | "exit" | "table">;
+/** The open panel. Each opens at the spot of the same name. */
+export type Panel = Exclude<ObjectId, "entry" | "exit" | "table" | "sink">;
 
 export type StorageView = Readonly<{
   id: string;
   name: string;
+  /** Loose food and trays together. */
   grams: number;
   limitGrams: number | null;
   contents: readonly Portion[];
+  trays: readonly Tray[];
+}>;
+
+export type StoveView = Readonly<{
+  servings: number;
+  /** When the batch now simmering is done, or null. */
+  brothReadyAt: number | null;
+  pots: readonly Readonly<{ id: string; potId: PotId; readyAt: number; state: PotState }>[];
+}>;
+
+/** A guest who is here. */
+export type GuestView = Readonly<{
+  id: string;
+  look: number;
+  state: Exclude<GuestState, "coming" | "gone">;
+  /** 0 for the first in line. Null for whoever has the table. */
+  place: number | null;
+  /** What they ask for, in their own words. */
+  words: string;
+  /** What was written down. */
+  ticket: PotId | null;
+  /** When they give up, or null. */
+  patienceEnds: number | null;
+}>;
+
+/** What the player is busy with. Everything else waits until then. */
+export type Work = Readonly<{
+  what: "study" | "practise" | "cookBroth" | "makeTray" | "wash";
+  from: number;
+  until: number;
 }>;
 
 /** What the screen shows: plain data, safe for React to keep. */
@@ -22,9 +61,16 @@ export type GameSnapshot = Readonly<{
   minuteOfDay: number;
   cashCents: number;
   scene: SceneId;
+  /** The spot in reach, labelled with what E does there now. */
   prompt: Site | null;
   panel: Panel | null;
+  work: Work | null;
+  /** Loose food in hand. */
   hands: Portion | null;
+  /** Trays in hand. */
+  trays: readonly Tray[];
+  /** The hot pot in hand. */
+  dish: Dish | null;
   fridge: Readonly<{
     name: string;
     actualC: number;
@@ -33,6 +79,25 @@ export type GameSnapshot = Readonly<{
     shelves: readonly StorageView[];
   }>;
   crate: StorageView;
+  island: StorageView;
+  stove: StoveView;
+  dishes: DishesData;
+  recipe: RecipeData & Readonly<{ learned: boolean }>;
+  /** Those here now, in the order they came. */
+  guests: readonly GuestView[];
+  tableDirty: boolean;
+  shop: Readonly<{
+    phase: Phase;
+    /** Today is the practice day. */
+    practice: boolean;
+    closesAt: number | null;
+    /** Whether the time is right to open. There must be broth as well. */
+    mayOpen: boolean;
+    /** Too poor to cook anything: the café next door needs a hand. */
+    stuck: boolean;
+  }>;
+  /** How today went, so far. */
+  result: DayResult;
   orders: readonly Order[];
   report: Report;
 }>;
