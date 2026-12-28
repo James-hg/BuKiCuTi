@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { shop, street } from "../content/scenes";
+import { suppliers } from "../content/suppliers";
 import { conditionOf } from "../kitchen/food";
 import { stockFridge } from "../kitchen/lot.fake";
 import type { ObjectId, Point } from "../types";
@@ -233,6 +234,21 @@ describe("a new game", () => {
       panel: null,
       prompt: null,
       fridge: { name: "Fridge 01", actualC: 3, targetC: 3, doorOpen: false },
+    });
+  });
+
+  it("has no food anywhere, and $40.00 to buy some", () => {
+    const { fridge, crate, hands, orders, report, cashCents } = new Game().snapshot();
+    expect(fridge.shelves.map(({ contents }) => contents)).toEqual([[], []]);
+    expect([crate.contents, hands, orders, cashCents]).toEqual([[], null, [], 4000]);
+    expect(report).toEqual({
+      receivedGrams: 0,
+      storedGrams: 0,
+      carriedGrams: 0,
+      binnedGrams: 0,
+      openingCents: 4000,
+      spentCents: 0,
+      cashCents: 4000,
     });
   });
 
@@ -804,5 +820,173 @@ describe("time", () => {
     expect(game.snapshot().prompt).toBeNull();
     must(game, close);
     expect(game.snapshot().prompt).toBe(prompt);
+  });
+});
+
+// The whole loop as the player meets it: in through the street door, to the real
+// shop's own spots, and waiting out each delivery.
+
+/** Lets time run up to game minute `at`, in half-second steps. */
+const until = (game: Game, at: number) => {
+  while (game.clock.now < at) game.tick(0.5);
+};
+const arrivalOf = (game: Game, index: number) => game.orderBook.orders[index].arrivesAt;
+
+const order = (game: Game, supplierId: string, basket: Record<string, number>) =>
+  must(game, { type: "placeOrder", supplierId, basket });
+const receive = (game: Game, orderId: string) => must(game, { type: "receiveOrder", orderId });
+const takeFrom = (game: Game, from: string, lotId: string, grams: number) =>
+  must(game, { type: "take", from, lotId, grams });
+
+/** Walks to a spot of the real shop and opens it, as a player would. */
+function use(game: Game, id: "fridge" | "orders" | "crate" | "bin"): void {
+  if (game.panel) must(game, close);
+  openAt(game, id);
+  expect(game.shopkeeper.scene).toBe(shop);
+}
+
+describe("the loop in the real shop", () => {
+  it("orders from both suppliers, stores, takes, lets some spoil and throws it away", () => {
+    const game = inside();
+    use(game, "orders");
+    order(game, "harbour", { "harbour-mushrooms-2kg": 1, "harbour-napa-cabbage-1kg": 1 });
+    order(game, "valley", { "valley-mushrooms-500g": 1 });
+    expect(game.snapshot().cashCents).toBe(4000 - 1700 - 325);
+    must(game, close);
+
+    until(game, arrivalOf(game, 0));
+    use(game, "crate");
+    receive(game, "order-1");
+    for (const [lotId, grams, shelf] of [
+      ["order-1/harbour-mushrooms-2kg", 2000, "top"],
+      ["order-1/harbour-napa-cabbage-1kg", 1000, "lower"],
+    ] as const) {
+      use(game, "crate");
+      takeFrom(game, "crate", lotId, grams);
+      use(game, "fridge");
+      must(game, { type: "put", to: shelf });
+      balanced(game);
+    }
+
+    must(game, close);
+    until(game, arrivalOf(game, 1));
+    use(game, "crate");
+    receive(game, "order-2");
+    takeFrom(game, "crate", "order-2/valley-mushrooms-500g", 500);
+    must(game, close);
+    while (conditionOf(game.snapshot().hands!) !== "Spoiled") game.tick(0.5);
+    // What stayed cold is still good.
+    expect(game.snapshot().fridge.shelves.map(({ contents }) => conditionOf(contents[0]))).toEqual([
+      "Fresh",
+      "Fresh",
+    ]);
+    use(game, "bin");
+    must(game, { type: "put", to: "bin" });
+    expect(
+      game.dispatch({ type: "take", from: "bin", lotId: "order-2/valley-mushrooms-500g", grams: 1 }),
+    ).toEqual(no("notFound"));
+    expect(balanced(game)).toMatchObject({
+      receivedGrams: 3500,
+      storedGrams: 3000,
+      carriedGrams: 0,
+      binnedGrams: 500,
+      spentCents: 2025,
+      cashCents: 1975,
+    });
+  });
+
+  it("leaves what the fridge cannot hold in the crate, ageing at room temperature", () => {
+    const game = inside();
+    use(game, "orders");
+    order(game, "valley", { "valley-mushrooms-2kg": 3, "valley-napa-cabbage-1kg": 1 });
+    must(game, close);
+    until(game, arrivalOf(game, 0));
+    use(game, "crate");
+    receive(game, "order-1");
+    for (const shelf of ["top", "lower"]) {
+      use(game, "crate");
+      takeFrom(game, "crate", "order-1/valley-mushrooms-2kg", 3000);
+      use(game, "fridge");
+      must(game, { type: "put", to: shelf });
+    }
+    use(game, "crate");
+    takeFrom(game, "crate", "order-1/valley-napa-cabbage-1kg", 1000);
+    use(game, "fridge");
+    for (const to of ["top", "lower"]) expect(game.dispatch({ type: "put", to })).toEqual(no("noRoom"));
+    use(game, "crate");
+    must(game, { type: "put", to: "crate" });
+    must(game, close);
+    // Long enough for the fridge to be cold again after standing open.
+    until(game, game.clock.now + 60);
+
+    const wear = () => {
+      const { crate, fridge } = game.snapshot();
+      return [crate.contents[0].wear, fridge.shelves[0].contents[0].wear];
+    };
+    const [out, cold] = wear();
+    until(game, game.clock.now + 100);
+    expect(wear()).toEqual([out + 1000, cold + 100]);
+    expect(balanced(game)).toMatchObject({ receivedGrams: 7000, storedGrams: 7000 });
+  });
+
+  it("keeps the crate and what is on its way while the shopkeeper is out", () => {
+    const game = inside();
+    use(game, "orders");
+    order(game, "harbour", { "harbour-mushrooms-500g": 1 });
+    order(game, "valley", { "valley-mushrooms-500g": 1 });
+    must(game, close);
+    until(game, arrivalOf(game, 0));
+    use(game, "crate");
+    receive(game, "order-1");
+    must(game, close);
+    const left = game.snapshot();
+
+    approach(game, "exit");
+    play(game, 5 * 60);
+    interact(game);
+    arrive(game);
+    expect(game.snapshot().scene).toBe("street");
+    until(game, left.now + 60);
+    interact(game);
+    arrive(game);
+
+    const back = game.snapshot();
+    expect(back.scene).toBe("shop");
+    expect(back.now).toBeGreaterThanOrEqual(left.now + 60);
+    expect(back.orders).toEqual(left.orders);
+    const [before, after] = [left.crate.contents[0], back.crate.contents[0]];
+    expect([after.lot, after.grams]).toEqual([before.lot, before.grams]);
+    expect(after.wear - before.wear).toBe((back.now - left.now) * 10);
+  });
+
+  it("has nothing more to do once the cash is spent and the food is gone", () => {
+    const game = inside();
+    use(game, "orders");
+    order(game, "harbour", { "harbour-mushrooms-2kg": 2, "harbour-napa-cabbage-1kg": 4 });
+    expect(game.snapshot().cashCents).toBe(0);
+    must(game, close);
+    until(game, arrivalOf(game, 0));
+    use(game, "crate");
+    receive(game, "order-1");
+    for (const [lotId, grams] of [
+      ["order-1/harbour-mushrooms-2kg", 4000],
+      ["order-1/harbour-napa-cabbage-1kg", 4000],
+    ] as const) {
+      use(game, "crate");
+      takeFrom(game, "crate", lotId, grams);
+      use(game, "bin");
+      must(game, { type: "put", to: "bin" });
+    }
+    use(game, "orders");
+    for (const supplier of suppliers) {
+      for (const { id } of supplier.offers) {
+        const basket = { [id]: 1 };
+        expect(game.dispatch({ type: "placeOrder", supplierId: supplier.id, basket })).toEqual(
+          no("tooExpensive"),
+        );
+      }
+    }
+    expect(game.dispatch({ type: "waitForDelivery" })).toEqual(no("nothingComing"));
+    expect(balanced(game)).toMatchObject({ receivedGrams: 8000, binnedGrams: 8000, cashCents: 0 });
   });
 });

@@ -1,6 +1,5 @@
 import type { Application, Container } from "pixi.js";
 import { shop, street } from "../content/scenes";
-import { addStarterStock } from "../content/starterStock";
 import { refuse, type Command, type Reply } from "../core/commands";
 import { Game } from "../core/game";
 import type { GameSnapshot, Panel } from "../core/snapshot";
@@ -104,8 +103,12 @@ export function mountGame(
 
     addBackdrop(app);
     const game = new Game();
-    addStarterStock(game.kitchen);
-    const publish = publisher(game, onUi);
+    const crateGlow = spotArt.createCrateGlow();
+    // Boxes come and go with the snapshot that tells of them, seen or not.
+    const publish = publisher(game, (snapshot) => {
+      showBoxes();
+      onUi(snapshot);
+    });
     const shopkeeper = actorArt.drawActor();
     /** The furniture that is a site, unlike the doors and the fridge. */
     const isPiece = (id: ObjectId): id is keyof typeof spotArt.SPOT_ART =>
@@ -120,10 +123,15 @@ export function mountGame(
       const spots = scene.sites.map((site): Spot => {
         const frame = frames[site.id];
         const piece = isPiece(site.id) ? spotArt.SPOT_ART[site.id] : null;
-        const glow = piece
-          ? doorArt.createGlow(piece.outline)
-          : doorArt.createDoorGlow(site.cell, frame);
+        const glow =
+          site.id === "crate"
+            ? crateGlow
+            : piece
+              ? doorArt.createGlow(piece.outline)
+              : doorArt.createDoorGlow(site.cell, frame);
         const isHit = (px: Point) => {
+          // Only what is showing takes the tap.
+          if (site.id === "crate" && crateHasBoxes(game)) return spotArt.FULL_CRATE.isHit(px);
           if (piece) return piece.isHit(px);
           return site.id === "fridge"
             ? doorArt.isFridgeHit(site.cell, px)
@@ -145,6 +153,11 @@ export function mountGame(
         exit: kitchen.EXIT_FRAME,
         fridge: doorArt.FRIDGE_FRAME,
       }),
+    };
+    const showBoxes = () => {
+      const full = crateHasBoxes(game);
+      shopArt.setCrateFull(views.shop.world, full);
+      crateGlow.setFull(full);
     };
     const current = () => views[game.shopkeeper.scene.id];
     /** The site the shopkeeper stands at, with its frame and glow. */
@@ -392,6 +405,11 @@ const inset = ({ left, top, right, bottom }: Box, by: number): Box => ({
   right: right - by,
   bottom: bottom - by,
 });
+
+/** Boxes stand by the door while an order waits there or the crate holds food. */
+export function crateHasBoxes({ kitchen, orderBook, clock }: Game): boolean {
+  return kitchen.crate.grams > 0 || orderBook.waiting(clock.now).length > 0;
+}
 
 /** Each call passes on a snapshot, if the game has changed since the last one. */
 export function publisher(

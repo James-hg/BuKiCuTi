@@ -83,13 +83,14 @@ describe("shop fixture", () => {
     expect(shopOpen).toHaveLength(56);
   });
 
-  it("lists the exit, the fridge and the desk", () => {
+  it("lists the exit, the fridge and all three spots", () => {
     expect(shop.sites).toEqual([
       { id: "exit", cell: { x: 2, y: 7 }, approach: { x: 2, y: 6 }, label: "Exit" },
       { id: "fridge", cell: { x: 8, y: 1 }, approach: { x: 8, y: 2 }, label: "Inspect fridge" },
       { id: "orders", cell: { x: 0, y: 5 }, approach: { x: 0, y: 6 }, label: "Order food" },
+      { id: "crate", cell: { x: 4, y: 7 }, approach: { x: 4, y: 6 }, label: "Check deliveries" },
+      { id: "bin", cell: { x: 9, y: 4 }, approach: { x: 8, y: 4 }, label: "Use bin" },
     ]);
-    expect(shop.sites[2]).toBe(shopSpots.orders);
   });
 
   it("blocks every site cell and leaves every approach open", () => {
@@ -99,14 +100,14 @@ describe("shop fixture", () => {
     }
   });
 
-  it("draws three spots, and offers only the desk", () => {
+  it("draws three spots, and offers each of them", () => {
     expect(shopSpots).toEqual({
       orders: { id: "orders", cell: { x: 0, y: 5 }, approach: { x: 0, y: 6 }, label: "Order food" },
       crate: { id: "crate", cell: { x: 4, y: 7 }, approach: { x: 4, y: 6 }, label: "Check deliveries" },
       bin: { id: "bin", cell: { x: 9, y: 4 }, approach: { x: 8, y: 4 }, label: "Use bin" },
     });
-    const offered = Object.values(shopSpots).filter((spot) => shop.sites.includes(spot));
-    expect(offered.map(({ id }) => id)).toEqual(["orders"]);
+    expect(shop.sites.slice(2)).toEqual(Object.values(shopSpots));
+    expect(Object.values(shopSpots).every((spot) => shop.sites.includes(spot))).toBe(true);
   });
 
   it.each(Object.values(shopSpots))("stands $id on a blocked cell beside an open one it can walk to", ({ cell, approach }) => {

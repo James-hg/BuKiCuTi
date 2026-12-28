@@ -1,7 +1,8 @@
 /* GameView places it, and lets clicks through. */
 .bar {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: start;
   gap: 4px 20px;
   max-width: 100%;
   padding: 8px 14px;
@@ -12,4 +13,24 @@
   font-weight: 600;
   /* Every digit as wide as the next, so the bar holds still as time passes. */
   font-variant-numeric: tabular-nums;
+}
+
+/* The delivery line, under the time and the cash. */
+.door {
+  grid-column: 1 / -1;
+}
+
+/* Takes no room while empty, but stays in the page to be heard when it fills. */
+.door:empty {
+  position: absolute;
+}
+
+/* Heard and not seen. */
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
