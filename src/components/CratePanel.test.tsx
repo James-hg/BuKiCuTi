@@ -174,7 +174,7 @@ describe("an order at the door", () => {
 
   it.each([
     [35, ", waiting 35 min", "Fresh"],
-    [200, ", waiting 200 min", "Fair"],
+    [200, ", waiting 3 h 20 min", "Fair"],
     [420, ", waiting 7 h", "Spoiled"],
   ])("left %i minutes says so, and its mushrooms come out %s", (minutes, waited, condition) => {
     const game = delivered(BIG);
