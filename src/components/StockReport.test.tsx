@@ -177,6 +177,15 @@ describe("the stock and cash report", () => {
     expect(verdict(draw(made))).toBe("1.5 kg more than was received.");
   });
 
+  it("shows the cash the game has, not what it should have", () => {
+    const game = gameInShop().snapshot();
+    const made: GameSnapshot = {
+      ...game,
+      report: { ...game.report, openingCents: 4000, spentCents: 1700, cashCents: 2100 },
+    };
+    expect(figures(draw(made))).toMatchObject(cash("$17.00", "$21.00"));
+  });
+
   it("has one row for each order, and their costs add up to what was spent", () => {
     const game = gameInShop();
     order(game, { "harbour-mushrooms-500g": 1 });
