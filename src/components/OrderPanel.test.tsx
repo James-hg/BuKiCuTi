@@ -155,6 +155,13 @@ describe("the order sheet", () => {
     expect(new Set(radios.map((radio) => radio.match(/name="([^"]+)"/)![1])).size).toBe(1);
   });
 
+  it("holds the stock report in the part that scrolls, after what is coming", () => {
+    const at = (text: string) => html.indexOf(text);
+    expect(at("Nothing on the way.")).toBeLessThan(at("<details"));
+    expect(at("</details>")).toBeLessThan(at("<footer"));
+    expect(at("<footer")).toBeLessThan(at("Place order"));
+  });
+
   it("shows each offer's size, price and price per 100 g", () => {
     expect(texts(html, "li")).toEqual([
       ["Mushrooms, 500 g", "$4.00", "$0.80 per 100 g", "−", "0", "+"],
@@ -237,7 +244,8 @@ describe("placing an order", () => {
     expect(counts(made.html)).toEqual([0, 0, 0]);
     expect(status(made.html)).toBe("Order placed. Harbour Produce arrives 9:05 AM.");
     expect(rows(made.html)).toEqual([["Harbour Produce", "Arrives 9:05 AM"]]);
-    expect(texts(made.html, "li").at(-1)).toEqual([
+    // Up to the report, which has rows of its own.
+    expect(texts(made.html.split("<details")[0], "li").at(-1)).toEqual([
       "Harbour Produce",
       "$17.00",
       "Mushrooms, 2 kg · Napa cabbage, 1 kg",
