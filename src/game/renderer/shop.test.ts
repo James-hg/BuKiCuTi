@@ -378,15 +378,6 @@ describe("setStove", () => {
     }
   });
 
-  it("shows both pots clear of the fridge, which is painted over the stove's end", () => {
-    // Its upper body as tools/art paints it, above the counter's height.
-    const painted = hitShape({ x0: 8.05, x1: 8.95, y0: 0.7, y1: 1.95, base: 29, height: 80 });
-    const tops = [[7.1, 1.35], [6.5, 0.55]].flatMap(([x, y]) =>
-      [-0.15, 0, 0.15].map((across) => raised(x + across, y - across, 41)),
-    );
-    expect(tops.filter(painted)).toEqual([]);
-  });
-
   it("draws the broth and both pots at once, all behind whoever stands at the stove", () => {
     setStove(art, { broth: true, pots: 2 });
     expect(showing()).toEqual(expect.arrayContaining(["shop-broth", "shop-pot-front", "shop-pot-back"]));
@@ -514,6 +505,17 @@ function modelled(name: string): Extent {
 const PX_PER_UNIT = 48 * Math.sqrt(1.5);
 
 describe("the art tool's room", () => {
+  it("paints both hotpots clear of the fridge, which is painted over the stove's end", () => {
+    // Its upper body as tools/art paints it, above the counter's height.
+    const painted = hitShape({ x0: 8.05, x1: 8.95, y0: 0.7, y1: 1.95, base: 29, height: 80 });
+    for (const name of ["shop-pot-front", "shop-pot-back"]) {
+      const { low, high } = modelled(name);
+      const [x, y] = [0, 1].map((i) => (low[i] + high[i]) / 2);
+      const rim = [-0.15, 0, 0.15].map((across) => raised(x + across, y - across, 41));
+      expect([name, rim.filter(painted)]).toEqual([name, []]);
+    }
+  });
+
   it.each(Object.keys(PIECES) as (keyof typeof PIECES)[])("keeps %s inside the outline that takes its hits", (name) => {
     const bulks: readonly Bulk[] = [PIECES[name]].flat();
     // Rounding in the models' centres and half sizes.
