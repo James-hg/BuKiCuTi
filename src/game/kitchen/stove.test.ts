@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { Dishes } from "./dishes";
 import { mushrooms } from "./lot.fake";
 import { isBrothOrder, Recipe } from "./recipe";
-import { Storage } from "./storage";
+import { missingFood, Storage } from "./storage";
 import { potState, Stove } from "./stove";
 import { trayAge, trayCondition, trayGrams, wearTray, type Tray } from "./tray";
 
@@ -110,6 +110,13 @@ it("weighs out the oldest food first, from several lots, and nothing spoiled", (
   const out = island.weighOut([{ foodId: "mushrooms", grams: 125 }])!;
   expect(out.map(({ lot, grams }) => [lot.id, grams])).toEqual([["old", 80], ["young", 45]]);
   expect(island.contents.map(({ lot, grams }) => [lot.id, grams])).toEqual([["young", 55], ["spoiled", 900]]);
+});
+
+it("says what is short and by how much, spoiled food aside", () => {
+  const here = [mushrooms(100), mushrooms(20, 0, { id: "more" }), mushrooms(900, 4000, { id: "spoiled" })];
+  const needs = [{ foodId: "mushrooms", grams: 125 }, { foodId: "beef", grams: 200 }] as const;
+  expect(missingFood(here, needs)).toEqual([{ foodId: "mushrooms", grams: 5 }, needs[1]]);
+  expect(missingFood([mushrooms(125)], [needs[0]])).toEqual([]);
 });
 
 it("weighs out nothing at all when one food is short", () => {

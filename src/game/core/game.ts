@@ -145,7 +145,8 @@ export class Game {
 
   private carryOut(command: Command): Reply {
     if (this.destination && command.type !== "arrive") return refuse("notNow");
-    if (this.work) return refuse("busy");
+    // A sheet can be put away meanwhile, or it would shut on the screen alone.
+    if (this.work && command.type !== "closePanel") return refuse("busy");
     switch (command.type) {
       case "walk":
         return this.walkTo(command.goal);

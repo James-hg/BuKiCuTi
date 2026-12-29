@@ -1,0 +1,39 @@
+/* On a sheet it lies over the last lines above the buttons, so nothing moves. */
+.onSheet {
+  position: absolute;
+  inset: auto 12px 100% 12px;
+  padding-bottom: 8px;
+  pointer-events: none;
+}
+
+.note {
+  max-width: 100%;
+  padding: 8px 14px 10px;
+  border: 2px solid var(--pine);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--pine);
+  font-weight: 600;
+}
+
+.track {
+  height: 6px;
+  margin-top: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: rgb(22 60 52 / 20%);
+}
+
+/* A game minute lasts half a second with the shop shut. */
+.bar {
+  height: 100%;
+  background: var(--terracotta);
+  transform-origin: left;
+  transition: scale 0.5s linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar {
+    transition: none;
+  }
+}
