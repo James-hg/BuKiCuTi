@@ -6,6 +6,7 @@ import { suppliers } from "../game/content/suppliers";
 import type { GameSnapshot } from "../game/core/snapshot";
 import { orderState, type Order } from "../game/trade/orderBook";
 import { quote, type Basket } from "../game/trade/quote";
+import { CookCall } from "./CookCall";
 import { dollars, duration, weight, when } from "./format";
 import { ignoreHeldEnter } from "./keys";
 import type { Dispatch, PanelProps } from "./panels";
@@ -59,7 +60,7 @@ function sendOrder(
   dispatch: Dispatch,
   form: OrderForm,
 ): OrderForm {
-  if (holdUp(totalOf(form), game.cashCents)) return form;
+  if (game.work || holdUp(totalOf(form), game.cashCents)) return form;
   const { supplierId, basket } = form;
   return dispatch({ type: "placeOrder", supplierId, basket }).ok
     ? { ...emptyForm(supplierId), sent: game.orders.length }
@@ -68,6 +69,7 @@ function sendOrder(
 
 /** What the sheet says above Place order. */
 function statusOf(game: GameSnapshot, form: OrderForm): string {
+  if (game.work) return "You can order once the telephone call is over.";
   if (form.sent === "refused") return "The order was not placed.";
   const placed = form.sent === null ? undefined : game.orders[form.sent];
   if (!placed) return holdUp(totalOf(form), game.cashCents);
@@ -119,6 +121,8 @@ export function OrderSheet({
   const supplier = supplierOf(form.supplierId);
   const total = totalOf(form);
   const orders = coming(game.orders, game.now);
+  // On the telephone to the cook: the form stays as it is until the call ends.
+  const busy = game.work !== null;
 
   return (
     <Sheet
@@ -148,7 +152,7 @@ export function OrderSheet({
           <button
             type="button"
             className={styles.place}
-            aria-disabled={holdUp(total, game.cashCents) !== ""}
+            aria-disabled={busy || holdUp(total, game.cashCents) !== ""}
             aria-describedby={reasonId}
             // The second click of a double click is not a new order.
             onClick={(event) => {
@@ -171,8 +175,11 @@ export function OrderSheet({
               name={groupName}
               value={each.id}
               checked={each.id === supplier.id}
+              aria-disabled={busy}
               // Offers differ between suppliers, so the basket starts again.
-              onChange={() => onForm(emptyForm(each.id))}
+              onChange={() => {
+                if (!busy) onForm(emptyForm(each.id));
+              }}
             />
             <span>
               <span className={styles.name}>{each.name}</span>
@@ -203,8 +210,10 @@ export function OrderSheet({
                   type="button"
                   className={styles.step}
                   aria-label={`One fewer: ${name}`}
-                  aria-disabled={packs === 0}
-                  onClick={() => onForm(stepPacks(form, offer.id, -1))}
+                  aria-disabled={busy || packs === 0}
+                  onClick={() => {
+                    if (!busy) onForm(stepPacks(form, offer.id, -1));
+                  }}
                   onKeyDown={ignoreHeldEnter}
                 >
                   −
@@ -214,9 +223,11 @@ export function OrderSheet({
                   type="button"
                   className={styles.step}
                   aria-label={`One more: ${name}`}
-                  aria-disabled={most}
+                  aria-disabled={busy || most}
                   aria-describedby={most ? mostId : undefined}
-                  onClick={() => onForm(stepPacks(form, offer.id, 1))}
+                  onClick={() => {
+                    if (!busy) onForm(stepPacks(form, offer.id, 1));
+                  }}
                   onKeyDown={ignoreHeldEnter}
                 >
                   +
@@ -269,6 +280,7 @@ export function OrderSheet({
             ))}
         </div>
       </section>
+      <CookCall game={game} dispatch={dispatch} />
       <StockReport game={game} />
     </Sheet>
   );

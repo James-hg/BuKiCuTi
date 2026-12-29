@@ -1,0 +1,59 @@
+/* What is on the stove's sheet. The steps have their own styles. */
+
+.stove {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 16px;
+}
+
+/* Room under the last lines for the work note, which lies over them. */
+.stove[data-busy="true"] {
+  padding-bottom: 64px;
+}
+
+.heading {
+  padding-bottom: 4px;
+  border-bottom: 1px dashed rgb(22 60 52 / 45%);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.state {
+  font-weight: 600;
+}
+
+.burnt {
+  padding: 8px 12px;
+  border: 2px solid var(--terracotta);
+  border-radius: 6px;
+}
+
+.list {
+  list-style: none;
+}
+
+.cook {
+  width: 100%;
+  min-height: 44px;
+  border: 2px solid var(--pine);
+  border-radius: 6px;
+  background: var(--pine);
+  color: var(--paper);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cook[aria-disabled="true"] {
+  border-style: dashed;
+  background: transparent;
+  color: var(--pine);
+  cursor: default;
+}
+
+.cook:focus-visible {
+  outline: 3px solid var(--terracotta);
+  outline-offset: 2px;
+}
