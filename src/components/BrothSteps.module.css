@@ -1,0 +1,78 @@
+/* The four steps of the broth, on the stove's sheet. */
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  list-style: none;
+}
+
+.step,
+.try {
+  width: 100%;
+  min-height: 44px;
+  border: 2px solid var(--pine);
+  border-radius: 6px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px;
+  background: transparent;
+  color: var(--pine);
+  text-align: left;
+}
+
+.step[data-chosen="true"] {
+  background: rgb(233 185 92 / 45%);
+}
+
+/* The number it was given, or an empty ring. */
+.place {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--pine);
+  border-radius: 50%;
+  font-variant-numeric: tabular-nums;
+}
+
+.try {
+  background: var(--pine);
+  color: var(--paper);
+}
+
+.step[aria-disabled="true"],
+.try[aria-disabled="true"] {
+  border-style: dashed;
+  cursor: default;
+}
+
+.try[aria-disabled="true"] {
+  background: transparent;
+  color: var(--pine);
+}
+
+.step:focus-visible,
+.try:focus-visible {
+  outline: 3px solid var(--terracotta);
+  outline-offset: 2px;
+}
+
+.reason {
+  min-height: 1.5em;
+  line-height: 1.5;
+}

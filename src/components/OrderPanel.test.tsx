@@ -180,8 +180,8 @@ describe("the order sheet", () => {
   it("has named buttons that submit nothing, act once on a held Enter, and stay focusable", () => {
     const made = sheet(atDesk());
     const buttons = html.match(/<button[^>]*>/g)!;
-    // Twelve steppers, Place order and Close.
-    expect(buttons).toHaveLength(14);
+    // Twelve steppers, the call to the cook, Place order and Close.
+    expect(buttons).toHaveLength(15);
     expect(buttons.every((button) => button.includes('type="button"'))).toBe(true);
     expect(html).not.toMatch(/<button[^>]*\sdisabled/);
     const names = Object.values(NAMES).slice(0, 3);
@@ -338,6 +338,46 @@ describe("placing an order", () => {
     const one = sheet(game, made.press("One more: Mushrooms, 500 g"));
     expect(one.button("One fewer: Mushrooms, 500 g").props["aria-disabled"]).toBe(false);
     expect(counts(sheet(game, one.press("One fewer: Mushrooms, 500 g")).html)).toEqual([0, 0, 0, 0, 0, 0]);
+  });
+});
+
+describe("calling the cook from the order sheet", () => {
+  const call = (game: Game) => expect(game.dispatch({ type: "study" })).toEqual({ ok: true });
+
+  it("sits below what is coming and above the stock report", () => {
+    const { html } = sheet(atDesk());
+    const at = (text: string) => html.indexOf(text);
+    expect(at("Nothing on the way.")).toBeLessThan(at("Call the market cook"));
+    expect(at("Call the market cook")).toBeLessThan(at("<details"));
+  });
+
+  it("leaves a filled basket and its supplier as they were, during the call and after", () => {
+    const game = atDesk();
+    const form = filled(game, { "valley-napa-cabbage-1kg": 3 }, "valley");
+    call(game);
+    expect(counts(sheet(game, form).html)).toEqual([0, 0, 3, 0, 0, 0]);
+    while (game.work) game.tick(0.5);
+    const { html } = sheet(game, form);
+    expect(counts(html)).toEqual([0, 0, 3, 0, 0, 0]);
+    expect(sums(html)).toEqual(["$7.20", "$40.00", "$32.80"]);
+    expect(status(html)).toBe("");
+    expect(held(html)).toBe(false);
+  });
+
+  it("changes nothing on the sheet while the call lasts, and says why", () => {
+    const game = atDesk();
+    const form = filled(game, { [SMALL]: 1 });
+    call(game);
+    const made = sheet(game, form);
+    expect(held(made.html)).toBe(true);
+    expect(status(made.html)).toBe("You can order once the telephone call is over.");
+    expect(made.press("Place order")).toBe(form);
+    expect(made.press("One more: Mushrooms, 500 g")).toBe(form);
+    expect(made.press("One fewer: Mushrooms, 500 g")).toBe(form);
+    expect(made.choose("valley")).toBe(form);
+    expect(made.button("One more: Mushrooms, 500 g").props["aria-disabled"]).toBe(true);
+    expect(made.html).not.toContain("That is the most in one order.");
+    expect(game.snapshot().orders).toEqual([]);
   });
 });
 
