@@ -14,13 +14,13 @@ That is where it is heading. It is early days: today you can buy, store and cook
 - **Learn Grandpa's broth** from his handbook or by calling the market cook, practise it, then cook a batch.
 - **Portion trays** at the prep island and **heat a pot** on the stove.
 - **Keep an eye on things:** throw away what you don't want, and read the stock and cash report.
+- **Close the page whenever you like.** The game saves itself in your browser and comes back paused at the same moment.
 
 ![The open fridge, with mushrooms and napa cabbage on its shelves, both still fresh](.github/images/fridge.jpg)
 
 ## Planned
 
 - **Serving guests** (being built now): take their orders, bring them their pot and get paid.
-- **Saving** (being built now): for the moment, reloading the page starts a new game.
 - **Later:** training a team, and shifts that go wrong and ask you to adapt.
 
 ## Run it
@@ -66,7 +66,7 @@ src/game/
   service/        rules for guests and the working day
   world/          walking and reaching things
   renderer/       draws it all with PixiJS
-src/save/         where saving will live
+src/save/         keeps the game in the browser
 public/art/       the game's pictures
 tools/art/        draws those pictures
 tools/play/       the script that plays the game
