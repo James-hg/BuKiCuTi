@@ -3,11 +3,12 @@
 import { useId } from "react";
 import { ROOM_C } from "../game/content/newGame";
 import { COLDEST_C, WARMEST_C } from "../game/kitchen/fridge";
-import { carrying } from "./CarriedItem";
+import { cannotTake, carrying } from "./CarriedItem";
 import { ignoreHeldEnter } from "./keys";
 import type { Dispatch, PanelProps } from "./panels";
 import { Sheet } from "./Sheet";
 import { StorageList, useListMemory } from "./StorageList";
+import { TrayList } from "./TrayList";
 import styles from "./FridgePanel.module.css";
 
 /** Asks for a target one degree colder or warmer than the game has now. */
@@ -21,7 +22,11 @@ export function turnDial(
 
 /** The open fridge: its temperature, and a list for each shelf. */
 export function FridgePanel({ game, dispatch }: PanelProps) {
-  const { fridge, hands } = game;
+  const { fridge } = game;
+  const why = cannotTake(game, {
+    trays: fridge.shelves.some(({ trays }) => trays.length > 0),
+    lots: fridge.shelves.some(({ contents }) => contents.length > 0),
+  });
   const memory = useListMemory();
   const limitId = useId();
   const coldest = fridge.targetC <= COLDEST_C;
@@ -77,8 +82,9 @@ export function FridgePanel({ game, dispatch }: PanelProps) {
           <p className={styles.advice}>Food keeps best at 5°C or colder.</p>
           {/* Stays in the dialog, so a screen reader hears each change. */}
           <p className={styles.hand} role="status">
-            {hands ? carrying(hands) : memory.putAway}
+            {carrying(game) ?? memory.putAway}
           </p>
+          {why && <p className={styles.why}>{why}</p>}
         </>
       }
     >
@@ -89,7 +95,9 @@ export function FridgePanel({ game, dispatch }: PanelProps) {
           dispatch={dispatch}
           storage={shelf}
           memory={memory}
-        />
+        >
+          <TrayList game={game} dispatch={dispatch} storage={shelf} memory={memory} />
+        </StorageList>
       ))}
     </Sheet>
   );

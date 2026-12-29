@@ -66,3 +66,9 @@
 .hand:empty {
   margin-top: 0;
 }
+
+/* Why some food has no Take button. */
+.why {
+  font-size: 0.875rem;
+  font-style: italic;
+}

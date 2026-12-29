@@ -5,6 +5,7 @@ import { gameInShop, openAt } from "../game/core/game.fake";
 import type { Portion } from "../game/kitchen/food";
 import { mushrooms } from "../game/kitchen/lot.fake";
 import { BinPanel, throwAway } from "./BinPanel";
+import { tray } from "./TrayList.fake";
 
 // Clicks, focus and the announcement after a throw need a real page: those are
 // checked in a browser.
@@ -81,5 +82,50 @@ describe("BinPanel", () => {
     const before = game.snapshot();
     expect(toss(game)).toBeNull();
     expect(game.snapshot()).toEqual(before);
+  });
+});
+
+describe("trays and a hot pot in the bin", () => {
+  const holding = (...trays: ReturnType<typeof tray>[]) => {
+    const game = open();
+    game.shopkeeper.trays = trays;
+    return game;
+  };
+  const tossTray = (game: Game, trayId: string) =>
+    throwAway(game.snapshot(), (command) => game.dispatch(command), trayId);
+
+  it("has a button for each kind of tray", () => {
+    const html = render(holding(tray("a", "garden"), tray("b", "garden"), tray("c", "house", 3000)));
+    expect(buttons(html)).toEqual([
+      ["Throw away a Garden pot tray", "It is still fresh"],
+      ["Throw away a House pot tray"],
+      ["Close"],
+    ]);
+  });
+
+  it("throws one tray away at a press, and counts its weight", () => {
+    const game = holding(tray("a", "garden"), tray("b", "garden"));
+    expect(tossTray(game, "a")).toBe("Threw away a Garden pot tray, 250 g");
+    expect(game.snapshot().trays.map(({ id }) => id)).toEqual(["b"]);
+    expect(render(game)).toContain("Thrown away so far: 250 g");
+  });
+
+  it.each([
+    [false, "Throw away the hot House pot", ["It can still be served"]],
+    [true, "Throw away the overdone House pot", []],
+  ])("throws away a hot pot, overdone %s", (overdone, text, waste) => {
+    const game = open();
+    game.kitchen.dishes.use();
+    game.shopkeeper.dish = { tray: tray("a", "house"), overdone };
+    expect(buttons(render(game))[0]).toEqual([text, ...waste]);
+    expect(toss(game)).toBe("Threw away the House pot, 575 g");
+    expect(game.snapshot().dish).toBeNull();
+    expect(render(game)).toContain("Your hands are empty.");
+  });
+
+  it("changes nothing for a tray that is not in hand", () => {
+    const game = holding(tray("a", "garden"));
+    expect(tossTray(game, "gone")).toBeNull();
+    expect(game.snapshot().trays).toHaveLength(1);
   });
 });
