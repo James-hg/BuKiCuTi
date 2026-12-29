@@ -1,9 +1,16 @@
 "use client";
 
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import {
+  useEffectEvent,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import type { Command } from "../game/core/commands";
 import type { GameSnapshot, StorageView } from "../game/core/snapshot";
-import { conditionOf, type Portion } from "../game/kitchen/food";
+import { conditionOf } from "../game/kitchen/food";
 import { carrying } from "./CarriedItem";
 import { weight } from "./format";
 import { ignoreHeldEnter } from "./keys";
@@ -30,7 +37,8 @@ export const steppedGrams = (grams: number, by: -1 | 1, left: number) =>
  */
 export function shortOfRoom(
   { grams, limitGrams }: StorageView,
-  hands: Portion,
+  /** Loose food in hand, or a tray. */
+  hands: Readonly<{ grams: number }>,
 ): string | null {
   if (limitGrams === null || grams + hands.grams <= limitGrams) return null;
   return `Needs ${weight(hands.grams)}, ${weight(limitGrams - grams)} free.`;
@@ -52,10 +60,10 @@ export function moveFood(
   if (command.type === "take") {
     return dispatch(command).ok ? { focus: putKey(command.from), said: "" } : null;
   }
-  const to = [...game.fridge.shelves, game.crate].find(({ id }) => id === command.to);
+  const to = [...game.fridge.shelves, game.crate, game.island].find(({ id }) => id === command.to);
   if (to && game.hands && shortOfRoom(to, game.hands)) return null;
   if (!dispatch(command).ok) return null;
-  // Accepted, so there was food in hand, and it went to a shelf or the crate.
+  // Accepted, so there was food in hand, and it went to one of those places.
   const { lot, grams } = game.hands!;
   const { id, name } = to!;
   return {
@@ -77,19 +85,32 @@ export function useListMemory() {
 }
 
 /**
- * One place that holds food: its lots, and what can be taken from it or put in
- * it. A shelf or lot is named to the game by its id. A sheet with more than one
- * list gives them all the same `memory`, and says what is in hand itself. A list
- * without one says it to screen readers.
+ * One place that holds food: its trays, its lots, and what can be taken from it
+ * or put in it. The sheet hands the trays' own list in as `children`. A shelf or
+ * lot is named to the game by its id. A sheet with more than one list gives them
+ * all the same `memory`, and says what is in hand itself. A list without one
+ * says it to screen readers.
  */
 export function StorageList({
   game,
   dispatch,
   storage,
   memory,
+  children,
+  afterPut,
 }: PanelProps &
-  Readonly<{ storage: StorageView; memory?: ReturnType<typeof useListMemory> }>) {
-  const { hands } = game;
+  Readonly<{
+    storage: StorageView;
+    memory?: ReturnType<typeof useListMemory>;
+    children?: ReactNode;
+    /** A better place for focus once food is put here than the lot's Take button. */
+    afterPut?: () => HTMLElement | null;
+  }>) {
+  const { hands, trays, dish } = game;
+  /** Trays or a hot pot fill the hands: no lot can be taken. The sheet says so. */
+  const full = trays.length > 0 || dish !== null;
+  /** At work, as at the island, the game refuses every move. */
+  const busy = game.work !== null;
   const own = useListMemory();
   const { picking, setPicking, putAway, setPutAway } = memory ?? own;
   const listRef = useRef<HTMLElement>(null);
@@ -97,6 +118,8 @@ export function StorageList({
   const id = useId();
   /** The `data-focus` of the button to focus once the food has moved. */
   const focusNext = useRef<string | null>(null);
+  const wasPut = useRef(false);
+  const whereAfterPut = useEffectEvent(() => afterPut?.() ?? null);
 
   // The button pressed has just gone. Move on before focus is left on the page.
   useLayoutEffect(() => {
@@ -104,9 +127,8 @@ export function StorageList({
     if (wanted === null) return;
     focusNext.current = null;
     const buttons = listRef.current!.querySelectorAll<HTMLElement>("[data-focus]");
-    Array.from(buttons)
-      .find((button) => button.dataset.focus === wanted)
-      ?.focus();
+    const elsewhere = wasPut.current ? whereAfterPut() : null;
+    (elsewhere ?? Array.from(buttons).find((button) => button.dataset.focus === wanted))?.focus();
   }, [game]);
 
   const move = (command: Move) => {
@@ -115,6 +137,7 @@ export function StorageList({
     setPicking(null);
     setPutAway(next.said);
     focusNext.current = next.focus;
+    wasPut.current = command.type === "put";
   };
 
   const short = hands && shortOfRoom(storage, hands);
@@ -127,10 +150,10 @@ export function StorageList({
           {`${weight(storage.grams)} of ${weight(storage.limitGrams)}`}
         </p>
       ) : (
-        storage.contents.length > 0 && (
-          <p className={styles.holds}>{weight(storage.grams)}</p>
-        )
+        storage.grams > 0 && <p className={styles.holds}>{weight(storage.grams)}</p>
       )}
+      {/* Trays first, then the loose food. */}
+      {children}
       {storage.contents.length ? (
         <ul className={styles.lots}>
           {storage.contents.map((portion) => {
@@ -143,7 +166,7 @@ export function StorageList({
             const about = `${conditionId} ${originId}`;
             const blocked = hands !== null && hands.lot.id !== lot.id;
             const grams =
-              !blocked && picking?.row === row
+              !blocked && !full && picking?.row === row
                 ? Math.min(picking.grams, left)
                 : null;
             const step = (by: -1 | 1) =>
@@ -173,13 +196,14 @@ export function StorageList({
                   <p className={styles.why}>
                     You are holding another lot. Put it back first.
                   </p>
-                ) : (
+                ) : full ? null : (
                   <div className={styles.actions}>
                     <button
                       type="button"
                       className={styles.action}
                       data-focus={takeKey(row)}
                       aria-expanded={grams !== null}
+                      aria-disabled={busy}
                       aria-label={
                         grams === null ? `Take ${what}` : `Cancel taking ${what}`
                       }
@@ -187,7 +211,7 @@ export function StorageList({
                       // After a put this button can be under the pointer, and
                       // the second click of that double click is not meant for it.
                       onClick={(event) => {
-                        if (event.detail < 2)
+                        if (event.detail < 2 && !busy)
                           setPicking(
                             grams === null
                               ? { row, grams: startingGrams(left) }
@@ -203,6 +227,7 @@ export function StorageList({
                       className={styles.action}
                       aria-label={`Take all of ${what}`}
                       aria-describedby={about}
+                      aria-disabled={busy}
                       onClick={(event) => {
                         if (event.detail < 2)
                           move({ type: "take", from: storage.id, lotId: lot.id, grams: left });
@@ -242,6 +267,7 @@ export function StorageList({
                     <button
                       type="button"
                       className={styles.confirm}
+                      aria-disabled={busy}
                       // The second click of a double click is not a new order.
                       onClick={(event) => {
                         if (event.detail < 2)
@@ -263,7 +289,7 @@ export function StorageList({
           })}
         </ul>
       ) : (
-        <p className={styles.empty}>Empty</p>
+        storage.trays.length === 0 && <p className={styles.empty}>Empty</p>
       )}
       {hands && (
         <>
@@ -273,7 +299,7 @@ export function StorageList({
             data-focus={putKey(storage.id)}
             aria-label={`Put back here, ${storage.name}`}
             // Not `disabled` when there is no room: it could not be reached to ask why.
-            aria-disabled={short !== null}
+            aria-disabled={busy || short !== null}
             aria-describedby={short ? `${id}short` : undefined}
             onClick={(event) => {
               if (event.detail < 2) move({ type: "put", to: storage.id });
@@ -291,7 +317,7 @@ export function StorageList({
       )}
       {!memory && (
         <p className={styles.unseen} role="status">
-          {hands ? carrying(hands) : putAway}
+          {carrying(game) ?? putAway}
         </p>
       )}
     </section>

@@ -5,7 +5,7 @@ import { foods } from "../game/content/foods";
 import { suppliers } from "../game/content/suppliers";
 import type { GameSnapshot } from "../game/core/snapshot";
 import { orderState } from "../game/trade/orderBook";
-import { carrying } from "./CarriedItem";
+import { cannotTake, carrying } from "./CarriedItem";
 import { dollars, duration, weight, when } from "./format";
 import { ignoreHeldEnter } from "./keys";
 import type { Dispatch, PanelProps } from "./panels";
@@ -19,8 +19,9 @@ type Target = Readonly<{ selector: string; index: number }>;
 /**
  * Asks the game to check an order in, and says where focus goes next: the first
  * new lot's Take button. With a lot in hand no new one has such a button, so it
- * goes to Put back here. Null when the game refuses. `game` is the snapshot from
- * before.
+ * goes to Put back here. With trays or a hot pot there is neither, so it goes to
+ * the next order's Check in. Null when the game refuses. `game` is the snapshot
+ * from before.
  */
 export function checkIn(
   game: GameSnapshot,
@@ -28,6 +29,7 @@ export function checkIn(
   orderId: string,
 ): Target | null {
   if (!dispatch({ type: "receiveOrder", orderId }).ok) return null;
+  if (game.trays.length || game.dish) return { selector: '[aria-label^="Check in"]', index: 0 };
   return game.hands
     ? { selector: '[data-focus^="put "]', index: 0 }
     : // New lots join the end of the crate, after those that have a button already.
@@ -36,7 +38,8 @@ export function checkIn(
 
 /** The open delivery corner: the orders at the door, and what is unpacked. */
 export function CratePanel({ game, dispatch }: PanelProps) {
-  const { hands, orders, now, crate } = game;
+  const { trays, orders, now, crate } = game;
+  const why = cannotTake(game, { trays: false, lots: crate.contents.length > 0 });
   const memory = useListMemory();
   const id = useId();
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -48,7 +51,10 @@ export function CratePanel({ game, dispatch }: PanelProps) {
     const next = focusNext.current;
     if (!next) return;
     focusNext.current = null;
-    bodyRef.current!.querySelectorAll<HTMLElement>(next.selector)[next.index]?.focus();
+    const body = bodyRef.current!;
+    const found = body.querySelectorAll<HTMLElement>(next.selector)[next.index];
+    // With nothing left to go to, Close: the sheet's own, and the last in it.
+    (found ?? [...body.closest("dialog")!.querySelectorAll("button")].at(-1))?.focus();
   }, [game]);
 
   // Longest waiting first, so one that arrives while the sheet is open goes last.
@@ -84,10 +90,16 @@ export function CratePanel({ game, dispatch }: PanelProps) {
       closeLabel="Close"
       onClose={() => dispatch({ type: "closePanel" })}
       header={
-        // Stays in the dialog, so a screen reader hears each change.
-        <p className={styles.hand} role="status">
-          {hands ? carrying(hands) : memory.putAway}
-        </p>
+        <>
+          {/* Stays in the dialog, so a screen reader hears each change. */}
+          <p className={styles.hand} role="status">
+            {carrying(game) ?? memory.putAway}
+          </p>
+          {trays.length > 0 && (
+            <p className={styles.why}>Trays cannot go in the crate. It is for deliveries.</p>
+          )}
+          {why && <p className={styles.why}>{why}</p>}
+        </>
       }
     >
       <div ref={bodyRef}>

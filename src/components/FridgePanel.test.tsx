@@ -5,6 +5,7 @@ import type { Game } from "../game/core/game";
 import { gameInShop, openAt } from "../game/core/game.fake";
 import { mushrooms, stockFridge } from "../game/kitchen/lot.fake";
 import { FridgePanel, turnDial } from "./FridgePanel";
+import { tray } from "./TrayList.fake";
 
 // Opening, closing, focus and the amount row need a real dialog: those are
 // checked in a browser.
@@ -239,5 +240,34 @@ describe("the dial", () => {
     const game = open();
     game.kitchen.fridge.actualC = 20;
     expect(texts(render(game), "p")[0]).toEqual(["Actual 20°C", "Door open"]);
+  });
+});
+
+describe("trays in the fridge", () => {
+  const shelved = () => {
+    const game = open();
+    game.kitchen.fridge.shelves[0].addTray(tray("a", "house"));
+    return game;
+  };
+
+  it("come before the loose food, and weigh and take room with it", () => {
+    const html = render(shelved());
+    expect(html).toContain(">1.075 kg of 3 kg<");
+    expect(texts(html, "li").map((row) => row[0])).toEqual(["House pot", "Mushrooms", "Mushrooms"]);
+  });
+
+  it("do not leave a shelf of trays alone called Empty", () => {
+    const game = open({ stocked: false });
+    game.kitchen.fridge.shelves[0].addTray(tray("a", "house"));
+    expect(render(game).match(/>Empty</g)).toHaveLength(1);
+  });
+
+  it("say why no loose food can be taken while trays are carried", () => {
+    const game = shelved();
+    game.shopkeeper.trays = [tray("b", "garden")];
+    const html = render(game);
+    expect(html).toContain(">Put your trays down before taking loose food.<");
+    expect(html).not.toContain("Take all");
+    expect(html).toMatch(/role="status">Carrying 1 tray · Garden pot, Fresh</);
   });
 });

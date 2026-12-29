@@ -27,6 +27,11 @@
   cursor: pointer;
 }
 
+/* A second tray's button sits closer. */
+.throw + .throw {
+  margin-top: 8px;
+}
+
 .throw:focus-visible {
   outline: 3px solid var(--terracotta);
   outline-offset: 2px;

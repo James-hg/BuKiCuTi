@@ -8,6 +8,7 @@ import { openAt } from "../game/core/game.fake";
 import { mushrooms } from "../game/kitchen/lot.fake";
 import type { Basket } from "../game/trade/quote";
 import { checkIn, CratePanel } from "./CratePanel";
+import { tray } from "./TrayList.fake";
 import { when } from "./format";
 
 // Clicks, double clicks, focus and scrolling need a real page: those are checked
@@ -317,5 +318,28 @@ describe("the Check in button", () => {
     press({ key: "Enter", repeat: false, preventDefault: first });
     press({ key: "Enter", repeat: true, preventDefault: repeat });
     expect([first.mock.calls.length, repeat.mock.calls.length]).toEqual([0, 1]);
+  });
+});
+
+describe("with trays in hand", () => {
+  const carrying = (...orders: [string, Basket][]) => {
+    const game = delivered(...orders);
+    game.shopkeeper.trays = [tray("a", "garden")];
+    return game;
+  };
+
+  it("takes nothing in, and says so", () => {
+    const game = carrying(CABBAGE);
+    check(game, "order-1");
+    const html = render(game);
+    expect(words(html)).toContain("Trays cannot go in the crate. It is for deliveries.");
+    expect(words(html)).toContain("Put your trays down before taking loose food.");
+    expect(html).not.toContain("data-focus=");
+    expect(html).not.toContain("Take all");
+  });
+
+  it("goes on to the next order's Check in", () => {
+    const game = carrying(CABBAGE, VALLEY);
+    expect(check(game, "order-1")).toEqual({ selector: '[aria-label^="Check in"]', index: 0 });
   });
 });

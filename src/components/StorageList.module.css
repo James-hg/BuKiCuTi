@@ -137,6 +137,8 @@
   font-style: italic;
 }
 
+.action[aria-disabled="true"],
+.confirm[aria-disabled="true"],
 .step[aria-disabled="true"],
 .put[aria-disabled="true"] {
   opacity: 0.4;

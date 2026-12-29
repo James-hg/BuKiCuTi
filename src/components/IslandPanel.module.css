@@ -1,0 +1,84 @@
+/* The three pots on the island's sheet. The sheet is Sheet.module.css. */
+.hand {
+  margin-top: 8px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.hand:empty {
+  margin-top: 0;
+}
+
+.pots {
+  list-style: none;
+}
+
+.pot {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: 12px;
+  padding-top: 10px;
+}
+
+.name {
+  font-weight: 600;
+}
+
+.price {
+  margin-left: 8px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.needs {
+  grid-column: 1;
+  font-size: 0.875rem;
+}
+
+.portion {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  min-width: 5.5em;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--pine);
+  color: var(--paper);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.portion:focus-visible {
+  outline: 3px solid var(--terracotta);
+  outline-offset: 2px;
+}
+
+.portion[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* What is missing, and the unseen longest answer, lie on top of each other. */
+.short {
+  display: grid;
+  grid-column: 1 / -1;
+  font-size: 0.875rem;
+  font-style: italic;
+}
+
+.short > * {
+  grid-area: 1 / 1;
+}
+
+.room {
+  visibility: hidden;
+}
+
+.why {
+  margin-top: 8px;
+  font-size: 0.875rem;
+  font-style: italic;
+}

@@ -63,3 +63,9 @@
 .note {
   margin-top: 16px;
 }
+
+/* Why the crate takes no tray, and why food has no Take button. */
+.why {
+  font-size: 0.875rem;
+  font-style: italic;
+}
