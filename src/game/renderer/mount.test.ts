@@ -3,7 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Command } from "../core/commands";
 import { Game } from "../core/game";
 import { gameInShop, openAt } from "../core/game.fake";
+import { loadGame, saveGame } from "../core/save";
 import type { GameSnapshot } from "../core/snapshot";
+import type { Keeper, Opened, Visit } from "../../save/keeper";
+import type { ObjectId } from "../types";
 import { crateHasBoxes, mountGame, pauseSwitch, publisher } from "./mount";
 
 // Everything but the drawing to a screen is real: the game, the art's layout, the
@@ -94,6 +97,16 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   apps.length = 0;
+});
+
+const NEW_VISIT: Visit = { awayMs: null, problem: null };
+
+/** A keeper that opens this, and says of each save what `kept` says. */
+const keeperOf = (opened: Partial<Opened> = {}, kept = () => true) => ({
+  open: vi.fn<Keeper["open"]>(async () => ({ game: new Game(), ...NEW_VISIT, ...opened })),
+  keep: vi.fn<Keeper["keep"]>(async () => kept()),
+  startOver: vi.fn<Keeper["startOver"]>(async () => {}),
+  close: vi.fn<Keeper["close"]>(),
 });
 
 const event = (type: string, fields: object = {}) =>
@@ -215,15 +228,84 @@ describe("mountGame", () => {
   it("refuses every command before the game is ready, and after dispose", async () => {
     const [onError, onUi] = [vi.fn(), vi.fn()];
     // Nothing is loaded yet, so the host is not touched.
-    const game = mountGame({} as HTMLElement, onError, onUi, () => {});
+    const keeper = keeperOf();
+    const onVisit = vi.fn();
+    const game = mountGame({} as HTMLElement, onError, onUi, () => {}, keeper, onVisit);
     expect(game.dispatch({ type: "walk", goal: { x: 8, y: 7 } })).toEqual(refused);
     game.dispose();
     expect(game.dispatch({ type: "interact" })).toEqual(refused);
     await vi.dynamicImportSettled();
     expect(game.dispatch({ type: "interact" })).toEqual(refused);
-    expect([onError.mock.calls, onUi.mock.calls]).toEqual([[], []]);
+    expect([onError.mock.calls, onUi.mock.calls, onVisit.mock.calls]).toEqual([[], [], []]);
+    expect(keeper.close).toHaveBeenCalled();
+    expect(keeper.keep).not.toHaveBeenCalled();
   });
 });
+
+/** A game that is ready to play, what it has told, and ways to poke it. */
+async function mounted(keeper = keeperOf()) {
+  const onVisit = vi.fn<(visit: Visit) => void>();
+  const onUi = vi.fn<(game: GameSnapshot) => void>();
+  const onPause = vi.fn<(paused: boolean) => void>();
+  const onError = vi.fn();
+  const game = mountGame(
+    { appendChild: () => {} } as unknown as HTMLElement,
+    onError,
+    onUi,
+    onPause,
+    keeper,
+    onVisit,
+  );
+  await vi.waitFor(() => expect(onUi).toHaveBeenCalled(), { timeout: 5000 });
+  const app = apps.at(-1)!;
+  /** Runs the ticker for so many seconds, as long as it is started. */
+  const run = (seconds: number) => {
+    for (let i = 0; i < Math.round(seconds * 60) && app.ticker.started; i++) {
+      for (const step of app.ticker.steps) step();
+    }
+  };
+  const ui = () => onUi.mock.lastCall![0];
+  const world = () => app.stage.children.find((child) => child.visible) as Container;
+  const camera = () => [world().x, world().y, world().scale.x];
+  const actor = () => {
+    const { x, y } = world().getChildByLabel("actor", true)!;
+    return [x, y];
+  };
+  const must = (command: Command) => expect(game.dispatch(command)).toEqual({ ok: true });
+  const goTo = (id: ObjectId) => {
+    must({ type: "approach", id });
+    for (let i = 0; i < 100 && ui().prompt?.id !== id; i++) run(0.1);
+    expect(ui().prompt?.id).toBe(id);
+  };
+  const enterShop = () => {
+    goTo("entry");
+    must({ type: "interact" });
+    run(0.5);
+    expect(ui().scene).toBe("shop");
+  };
+  const pointer = (type: string, x: number, y: number, buttons = 1) =>
+    app.canvas.dispatchEvent(
+      event(type, { isPrimary: true, button: 0, buttons, pointerId: 1, clientX: x, clientY: y }),
+    );
+  const tap = (x: number, y: number) => {
+    pointer("pointerdown", x, y);
+    pointer("pointerup", x, y, 0);
+  };
+  const wheel = () =>
+    app.canvas.dispatchEvent(
+      event("wheel", { deltaY: -300, deltaMode: 0, ctrlKey: false, clientX: 600, clientY: 400 }),
+    );
+  const home = () => view.dispatchEvent(event("keydown", { key: "Home" }));
+  const resize = (width: number, height: number) => {
+    Object.assign(app.screen, { width, height });
+    for (const resized of app.resized) resized();
+  };
+  const pauses = () => onPause.mock.calls.map(([paused]) => paused);
+  return {
+    game, app, run, ui, world, camera, actor, must, goTo, enterShop, pointer, tap,
+    wheel, home, resize, pauses, onError, onUi, onVisit, keeper,
+  };
+}
 
 describe("pauseSwitch", () => {
   const watched = () => {
@@ -284,68 +366,6 @@ describe("pauseSwitch", () => {
 });
 
 describe("a paused game", () => {
-  /** A game that is ready to play, what it has told, and ways to poke it. */
-  async function mounted() {
-    const onUi = vi.fn<(game: GameSnapshot) => void>();
-    const onPause = vi.fn<(paused: boolean) => void>();
-    const onError = vi.fn();
-    const game = mountGame(
-      { appendChild: () => {} } as unknown as HTMLElement,
-      onError,
-      onUi,
-      onPause,
-    );
-    await vi.waitFor(() => expect(onUi).toHaveBeenCalled(), { timeout: 5000 });
-    const app = apps.at(-1)!;
-    /** Runs the ticker for so many seconds, as long as it is started. */
-    const run = (seconds: number) => {
-      for (let i = 0; i < Math.round(seconds * 60) && app.ticker.started; i++) {
-        for (const step of app.ticker.steps) step();
-      }
-    };
-    const ui = () => onUi.mock.lastCall![0];
-    const world = () => app.stage.children.find((child) => child.visible) as Container;
-    const camera = () => [world().x, world().y, world().scale.x];
-    const actor = () => {
-      const { x, y } = world().getChildByLabel("actor", true)!;
-      return [x, y];
-    };
-    const must = (command: Command) => expect(game.dispatch(command)).toEqual({ ok: true });
-    const goTo = (id: "entry" | "fridge") => {
-      must({ type: "approach", id });
-      for (let i = 0; i < 100 && ui().prompt?.id !== id; i++) run(0.1);
-      expect(ui().prompt?.id).toBe(id);
-    };
-    const enterShop = () => {
-      goTo("entry");
-      must({ type: "interact" });
-      run(0.5);
-      expect(ui().scene).toBe("shop");
-    };
-    const pointer = (type: string, x: number, y: number, buttons = 1) =>
-      app.canvas.dispatchEvent(
-        event(type, { isPrimary: true, button: 0, buttons, pointerId: 1, clientX: x, clientY: y }),
-      );
-    const tap = (x: number, y: number) => {
-      pointer("pointerdown", x, y);
-      pointer("pointerup", x, y, 0);
-    };
-    const wheel = () =>
-      app.canvas.dispatchEvent(
-        event("wheel", { deltaY: -300, deltaMode: 0, ctrlKey: false, clientX: 600, clientY: 400 }),
-      );
-    const home = () => view.dispatchEvent(event("keydown", { key: "Home" }));
-    const resize = (width: number, height: number) => {
-      Object.assign(app.screen, { width, height });
-      for (const resized of app.resized) resized();
-    };
-    const pauses = () => onPause.mock.calls.map(([paused]) => paused);
-    return {
-      game, app, run, ui, world, camera, actor, must, goTo, enterShop, pointer, tap,
-      wheel, home, resize, pauses, onError,
-    };
-  }
-
   /** Where to tap for a walk on the street, well away from the door, at 1280×720. */
   const PAVEMENT = [640, 560] as const;
 
@@ -498,5 +518,124 @@ describe("a paused game", () => {
     expect(second.pauses()).toEqual([]);
     second.must({ type: "walk", goal: { x: 8, y: 7 } });
     second.game.dispose();
+  });
+});
+
+describe("saving", () => {
+  /** A game under way in the shop, as it comes back from a save. */
+  const saved = () => loadGame(saveGame(gameInShop()))!;
+
+  it("saves after what the player does, but not after each walk", async () => {
+    const { game, must, goTo, run, keeper } = await mounted();
+    goTo("entry");
+    expect(keeper.keep).not.toHaveBeenCalled();
+    must({ type: "interact" });
+    expect(keeper.keep).toHaveBeenCalledTimes(1);
+    run(0.5); // through the door
+    expect(keeper.keep).toHaveBeenCalledTimes(2);
+    expect(game.dispatch({ type: "closePanel" })).toEqual(refused);
+    expect(keeper.keep).toHaveBeenCalledTimes(2);
+    game.dispose();
+  });
+
+  it("saves every ten seconds of play, and as the game pauses", async () => {
+    const { game, run, keeper } = await mounted();
+    run(9.9);
+    expect(keeper.keep).not.toHaveBeenCalled();
+    run(0.2);
+    expect(keeper.keep).toHaveBeenCalledTimes(1);
+    game.setPaused(true);
+    expect(keeper.keep).toHaveBeenCalledTimes(2);
+    run(30);
+    game.setPaused(false);
+    expect(keeper.keep).toHaveBeenCalledTimes(2);
+    game.dispose();
+  });
+
+  it("opens a saved game where it was, paused, and leaves the save alone until they go on", async () => {
+    const opened = saved();
+    const { game, run, ui, onVisit, onUi, pauses, keeper } = await mounted(
+      keeperOf({ game: opened, awayMs: 5000 }),
+    );
+    expect(ui().scene).toBe("shop");
+    expect(onVisit.mock.calls).toEqual([[{ awayMs: 5000, problem: null }]]);
+    expect(onVisit.mock.invocationCallOrder[0]).toBeLessThan(onUi.mock.invocationCallOrder[0]);
+    expect(pauses()).toEqual([true]);
+    run(20);
+    expect(opened.clock.now).toBe(saved().clock.now);
+    expect(keeper.keep).not.toHaveBeenCalled();
+    game.setPaused(false);
+    run(10.1);
+    expect(keeper.keep.mock.lastCall).toEqual([opened]);
+    game.dispose();
+  });
+
+  it("holds a new game that took the place of an unreadable one, and starts any other", async () => {
+    const lost = await mounted(keeperOf({ problem: "unreadable" }));
+    expect(lost.pauses()).toEqual([true]);
+    lost.game.dispose();
+    const unsaved = await mounted(keeperOf({ problem: "unavailable" }, () => false));
+    expect(unsaved.pauses()).toEqual([]);
+    unsaved.game.dispose();
+  });
+
+  it("never runs or saves a game that is open in another tab", async () => {
+    const { game, run, ui, pauses, keeper } = await mounted(
+      keeperOf({ game: saved(), awayMs: 0, problem: "openElsewhere" }),
+    );
+    const { now } = ui();
+    game.setPaused(false);
+    run(20);
+    expect(pauses()).toEqual([true]);
+    expect(ui().now).toBe(now);
+    expect(game.dispatch({ type: "walk", goal: { x: 5, y: 6 } })).toEqual(refused);
+    expect(keeper.keep).not.toHaveBeenCalled();
+    game.dispose();
+  });
+
+  it("tells once that saving stopped, and once that it works again", async () => {
+    let works = true;
+    const { game, onVisit, keeper } = await mounted(keeperOf({}, () => works));
+    const pauseTwice = async () => {
+      for (let i = 0; i < 2; i++) {
+        game.setPaused(true);
+        game.setPaused(false);
+        await keeper.keep.mock.results.at(-1)!.value;
+      }
+      await Promise.resolve();
+    };
+    await pauseTwice();
+    works = false;
+    await pauseTwice();
+    works = true;
+    await pauseTwice();
+    expect(onVisit.mock.calls.map(([{ problem }]) => problem)).toEqual([null, "unavailable", null]);
+    game.dispose();
+    expect(keeper.close).toHaveBeenCalled();
+  });
+});
+
+describe("the outline round a spot", () => {
+  it("shows only while there is something to do there", async () => {
+    const opened = gameInShop();
+    const { game, run, world, must, goTo } = await mounted(keeperOf({ game: opened }));
+    const outlines = () =>
+      world()
+        .getChildrenByLabel("outline", true)
+        .filter(({ visible }) => visible).length;
+    must({ type: "approach", id: "table" });
+    run(6);
+    expect(opened.shopkeeper.site?.id).toBe("table");
+    expect(outlines()).toBe(0);
+    // The moment there is, though the player stands still.
+    opened.guests.tableDirty = true;
+    opened.changes += 1;
+    run(0.1);
+    expect(outlines()).toBe(1);
+    goTo("sign");
+    expect(outlines()).toBe(1);
+    must({ type: "interact" });
+    expect(outlines()).toBe(0);
+    game.dispose();
   });
 });

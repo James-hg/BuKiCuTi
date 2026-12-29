@@ -66,8 +66,8 @@ export const shopSpots: Readonly<Record<"orders" | "crate" | "bin", Site>> = Obj
 });
 
 /**
- * The spots of the first service. The game knows them before the shop offers
- * them: each joins `shop.sites` once it can be used.
+ * The spots of the first service. What E does at some of them depends on the
+ * moment, and there may be nothing: see `offerAt`.
  */
 export const serviceSpots: Readonly<
   Record<"guests" | "table" | "stove" | "book" | "sink" | "island" | "sign", Site>
@@ -133,8 +133,6 @@ export const shop: Scene = Object.freeze({
     shopSpots.orders,
     shopSpots.crate,
     shopSpots.bin,
-    serviceSpots.stove,
-    serviceSpots.book,
-    serviceSpots.island,
+    ...Object.values(serviceSpots),
   ]),
 });

@@ -90,9 +90,13 @@ describe("shop fixture", () => {
       { id: "orders", cell: { x: 0, y: 5 }, approach: { x: 0, y: 6 }, label: "Order food" },
       { id: "crate", cell: { x: 4, y: 7 }, approach: { x: 4, y: 6 }, label: "Check deliveries" },
       { id: "bin", cell: { x: 9, y: 4 }, approach: { x: 8, y: 4 }, label: "Use bin" },
+      serviceSpots.guests,
+      serviceSpots.table,
       serviceSpots.stove,
       serviceSpots.book,
+      serviceSpots.sink,
       serviceSpots.island,
+      serviceSpots.sign,
     ]);
   });
 
