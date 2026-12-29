@@ -1,23 +1,77 @@
 # BuKiCuTi
-BuKi's city game to grow yourselves and success
 
-## Run locally
+A browser game about growing a family hotpot restaurant in a coastal city. Run the kitchen yourself, learn from Grandpa's journal, train a team and adapt when a shift goes wrong.
 
-Verified with Node 22.22.3, npm 11.15.0, Next.js 16.5.3 and PixiJS 8 on macOS. Desktop browsers come first.
+That is where it is heading. It is early days: today you can buy, store and cook, but nobody comes to eat yet.
+
+![The family restaurant on the waterfront early on day 1, with the shopkeeper on the pavement outside](.github/images/street.jpg)
+
+## What you can play today
+
+- **Walk in from the street.** Click or tap to walk, drag to look around, scroll or pinch a trackpad to zoom. Press E to use what is in front of you, and P to pause.
+- **Order ingredients** at the writing desk. Harbour Produce is fresher and arrives in two game hours, about a minute of play. Valley Wholesale is cheaper and takes four times as long.
+- **Collect the delivery** by the door and put it in the fridge. Food ages, and much faster out of the cold.
+- **Learn Grandpa's broth** from his handbook or by calling the market cook, practise it, then cook a batch.
+- **Portion trays** at the prep island and **heat a pot** on the stove.
+- **Keep an eye on things:** throw away what you don't want, and read the stock and cash report.
+
+![The open fridge, with mushrooms and napa cabbage on its shelves, both still fresh](.github/images/fridge.jpg)
+
+## Planned
+
+- **Serving guests** (being built now): take their orders, bring them their pot and get paid.
+- **Saving** (being built now): for the moment, reloading the page starts a new game.
+- **Later:** training a team, and shifts that go wrong and ask you to adapt.
+
+## Run it
+
+You need [Node.js](https://nodejs.org/) 22 (22.13 or newer) or 24, with npm. Tested with Node 22.22.3 and npm 11.15.0 on macOS. The game is made for desktop browsers first.
 
 ```bash
+git clone https://github.com/James-hg/BuKiCuTi.git
+cd BuKiCuTi
 npm ci
 npm run dev
 ```
 
-Open <http://localhost:3000/>. Stop the dev server before `npm run build`.
+Then open `http://localhost:3000/`. `npm ci` may warn about ESLint peer dependencies; the install still works.
 
-| Script | Purpose |
+## Scripts
+
+| Script | What it does |
 | --- | --- |
 | `npm run dev` | Development server on port 3000 |
 | `npm run build` | Production build. Stop `npm run dev` first |
+| `npm run start` | Serves the production build |
 | `npm run lint` | ESLint |
-| `npm run typecheck` | Generates Next route types, then `tsc --noEmit` |
-| `npm run test` | Vitest unit tests for game logic and draw order |
+| `npm run typecheck` | Generates Next.js route types, then checks types with `tsc` |
+| `npm run test` | Vitest tests |
+| `npm run play` | Builds the game, then a script orders and stores food in headless Chrome and checks that it all adds up. Stop `npm run dev` first |
+| `npm run art` | Redraws the pictures in `public/art` with Chrome, overwriting them. Only needed after changing the art |
 
-`next.config.ts` turns off the Next.js agent-rules and upgrade-reminder options so `next dev` never rewrites [AGENTS.md](AGENTS.md).
+`play` and `art` need Google Chrome. If it is not in its usual place, set `CHROME_PATH`.
+
+## How the code is laid out
+
+Built with Next.js, React, strict TypeScript and PixiJS. Everything runs in the browser, with no backend or database. The game's rules are plain TypeScript: the screen sends them commands and draws what comes back. Tests sit beside the files they test.
+
+```text
+src/app/          the Next.js page
+src/components/   the React interface: status bar, side panels, pause screen
+src/game/
+  content/        foods, suppliers, menu, places and timings
+  core/           the game, its clock and its commands
+  kitchen/        food, fridge, stove, trays and recipe
+  trade/          orders, deliveries, cash and the report
+  service/        rules for guests and the working day
+  world/          walking and reaching things
+  renderer/       draws it all with PixiJS
+src/save/         where saving will live
+public/art/       the game's pictures
+tools/art/        draws those pictures
+tools/play/       the script that plays the game
+```
+
+## License
+
+[MIT](LICENSE) © 2026 Quan Minh Hoang
