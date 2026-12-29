@@ -137,8 +137,9 @@ async function main() {
         await writeFile(join(out, file), bytes);
         sizes.push(`${file} ${(bytes.length / 1024).toFixed(1)} KB`);
       }
-      // The figure's outline, one row a line, for the actor's tests.
-      if (figure) await writeFile(join(out, "figure.json"), `${JSON.stringify(figure, null, 0).replaceAll('",', '",\n')}\n`);
+      // A person's outline, one row a line, for the tests.
+      const outline = name === "actor" ? "figure" : name;
+      if (figure) await writeFile(join(out, `${outline}.json`), `${JSON.stringify(figure, null, 0).replaceAll('",', '",\n')}\n`);
       console.log(`${name} (${((Date.now() - started) / 1000).toFixed(1)} s): ${sizes.join(", ")}`);
     }
   } finally {

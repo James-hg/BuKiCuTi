@@ -6,6 +6,7 @@
  *   shadow  the shopkeeper's shadow as dark ink with alpha
  * Traced at 4 px per projected px and averaged down to 2, for smooth edges.
  */
+import { guestModel } from "./guests.js";
 import { actorModel, streetModel } from "./models.js";
 import { AT, TYPE, UNSEEN } from "./scene.js";
 import { shopModel } from "./shop.js";
@@ -137,8 +138,9 @@ async function renderPart(name, primitives, crop, layerNames, tint) {
 /** The model a sprite is a piece of. */
 function modelFor(name) {
   if (name === "actor" || name === "shadow") return actorModel();
-  if (name.startsWith("shop-") || name.startsWith("fridge")) {
-    return shopModel(name === "fridge-open", name === "shop-boxes");
+  if (/^guest-\d$/.test(name)) return guestModel(Number(name.at(-1)));
+  if (name.startsWith("shop-") || name.startsWith("fridge") || name.startsWith("guest-")) {
+    return shopModel(name);
   }
   return streetModel();
 }
@@ -181,7 +183,7 @@ function mask(image, width, height) {
 
 /**
  * Renders one sprite of the table. Returns its WebP files as base64 by layer
- * name, and for the shopkeeper the outline of the figure.
+ * name, and for a person the outline of the figure.
  */
 window.renderSprite = async (name, table) => {
   const { crop, layers: layerNames } = table.sprites[name];
@@ -229,5 +231,6 @@ window.renderSprite = async (name, table) => {
 
   const files = {};
   for (const layer of layerNames) files[layer] = await encode(whole[layer]);
-  return { files, figure: name === "actor" ? mask(whole.base, width, height) : null };
+  const person = name === "actor" || name.startsWith("guest-");
+  return { files, figure: person ? mask(whole.base, width, height) : null };
 };
