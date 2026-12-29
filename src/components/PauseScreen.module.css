@@ -38,22 +38,55 @@
   font-weight: 600;
 }
 
-.continue {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
+.trouble {
+  margin-bottom: 8px;
+  font-weight: 400;
+}
+
+.main,
+.erase,
+.startOver {
+  flex: none;
   min-height: 44px;
-  border: 0;
-  border-radius: 6px;
-  background: var(--pine);
-  color: var(--paper);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
 }
 
-.continue:focus-visible {
+.main {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--pine);
+  color: var(--paper);
+}
+
+.erase {
+  border: 2px solid var(--terracotta);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--terracotta);
+}
+
+/* Small, so that it is not taken for the way on. */
+.startOver {
+  align-self: center;
+  margin-top: -8px;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: var(--pine);
+  font-size: 0.875rem;
+  font-weight: 400;
+  text-decoration: underline;
+}
+
+.main:focus-visible,
+.erase:focus-visible,
+.startOver:focus-visible {
   outline: 3px solid var(--terracotta);
   outline-offset: 2px;
 }
