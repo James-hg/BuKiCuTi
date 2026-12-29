@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef } from "react";
 import type { GameSnapshot } from "../game/core/snapshot";
+import type { Visit } from "../save/keeper";
 import { dollars } from "./format";
 import { ignoreHeldEnter } from "./keys";
 import styles from "./PauseScreen.module.css";
@@ -20,7 +21,16 @@ export const isContinueKey = (event: KeyboardEvent): boolean =>
 export function PauseScreen({
   game,
   onContinue,
-}: Readonly<{ game: GameSnapshot; onContinue: () => void }>) {
+}: Readonly<{
+  game: GameSnapshot;
+  /** How the player comes back. S3-007 shows it, and the two below. */
+  visit: Visit;
+  onContinue: () => void;
+  /** Forgets the save and begins a new game. */
+  onStartOver: () => void;
+  /** Opens the save again, as when another tab had it. */
+  onRetry: () => void;
+}>) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const continueRef = useRef<HTMLButtonElement>(null);
   /** The key that will continue once let go. */

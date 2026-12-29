@@ -1,7 +1,9 @@
 import type { Application, Container } from "pixi.js";
+import type { Keeper, Visit } from "../../save/keeper";
 import { shop, street } from "../content/scenes";
 import { refuse, type Command, type Reply } from "../core/commands";
-import { Game } from "../core/game";
+import type { Game } from "../core/game";
+import { offerAt } from "../core/offer";
 import type { GameSnapshot, Panel } from "../core/snapshot";
 import type { Actor, ObjectId, Point, Scene, SceneId, Site } from "../types";
 import { toCell } from "../world/grid";
@@ -29,6 +31,8 @@ const MAX_RESOLUTION = 2;
 const DOOR_ZOOM = 1.6;
 /** CSS px kept clear around what a panel belongs to, while it is open. */
 const PANEL_MARGIN_PX = 24;
+/** Seconds of play between saves when the player does nothing. */
+const SAVE_EVERY = 10;
 const prefersStill = () =>
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** Where keys such as Home and E keep their usual text-editing meaning. */
@@ -46,12 +50,19 @@ export const FORM_FIELD =
  * The game can be paused, by `setPaused` or by the player looking away: see
  * `pauseSwitch`. Paused, nothing moves and `dispatch` refuses, but the picture
  * is still drawn. `onPause` hears each change, at once if the page is hidden.
+ *
+ * `keeper` gives the game to play and is handed it again and again to save. A game
+ * that comes back opens paused, and one open in another tab stays so. `onVisit`
+ * hears how the player comes back before `onUi` hears anything, and later on if
+ * saving stops or starts to work. The keeper is closed by `dispose`.
  */
 export function mountGame(
   host: HTMLElement,
   onError: (message: string) => void,
   onUi: (game: GameSnapshot) => void,
   onPause: (paused: boolean) => void,
+  keeper: Keeper,
+  onVisit: (visit: Visit) => void,
 ): {
   dispose(): void;
   dispatch(command: Command): Reply;
@@ -62,13 +73,22 @@ export function mountGame(
   let send: ((command: Command) => Reply) | null = null;
   /** Forgets a press or drag under way, so it cannot act after a pause. */
   let dropGesture = () => {};
+  /** Saves the game, once there is one that may be saved. */
+  let save = () => {};
+  /** Another tab has the game, so this one never runs. */
+  let elsewhere = false;
   const pause = pauseSwitch(document, window, (paused) => {
-    if (paused) dropGesture();
+    if (paused) {
+      dropGesture();
+      save();
+    }
     onPause(paused);
   });
 
   const release = () => {
     pause.close();
+    save = () => {};
+    keeper.close();
     send = null;
     const run = teardown;
     teardown = null;
@@ -76,6 +96,7 @@ export function mountGame(
   };
 
   const start = async () => {
+    const opening = keeper.open();
     // All load on demand so Pixi stays out of server rendering.
     const [pixi, streetArt, shopArt, actorArt, doorArt, kitchen, spotArt, cues] =
       await Promise.all([
@@ -114,16 +135,34 @@ export function mountGame(
 
     const { loadArt, addBackdrop } = await import("./art");
     await loadArt();
+    const { game, ...visit } = await opening;
     // Disposed while the sprites loaded: release() has already run.
     if (disposed) return;
 
+    elsewhere = visit.problem === "openElsewhere";
+    onVisit(visit);
+    // Not saved by this pause: until they go on, the last save tells how long
+    // they were away.
+    if (visit.awayMs !== null || elsewhere || visit.problem === "unreadable") pause.set(true);
+    /** Seconds played since the last save. */
+    let unsaved = 0;
+    let canSave = visit.problem !== "unavailable";
+    save = () => {
+      unsaved = 0;
+      void keeper.keep(game).then((kept) => {
+        if (disposed || kept === canSave) return;
+        canSave = kept;
+        onVisit({ awayMs: null, problem: kept ? null : "unavailable" });
+      });
+    };
+
     addBackdrop(app);
-    const game = new Game();
     const crateGlow = spotArt.createCrateGlow();
     // The shop changes with the snapshot that tells of it, seen or not.
     const publish = publisher(game, (snapshot) => {
       showBoxes();
       showService(snapshot);
+      lightSpots();
       onUi(snapshot);
     });
     const shopkeeper = actorArt.drawActor();
@@ -145,11 +184,15 @@ export function mountGame(
             ? crateGlow
             : piece
               ? doorArt.createGlow(piece.outline)
-              : doorArt.createDoorGlow(site.cell, frame);
+              : site.id === "guests"
+                ? noGlow(new pixi.Container())
+                : doorArt.createDoorGlow(site.cell, frame);
         const isHit = (px: Point) => {
           // Only what is showing takes the tap.
           if (site.id === "crate" && crateHasBoxes(game)) return spotArt.FULL_CRATE.isHit(px);
           if (piece) return piece.isHit(px);
+          // Guests are tapped on themselves, once S3-006 draws them.
+          if (site.id === "guests") return false;
           return site.id === "fridge"
             ? doorArt.isFridgeHit(site.cell, px)
             : doorArt.isDoorHit(site.cell, px, frame);
@@ -200,16 +243,18 @@ export function mountGame(
     };
     showScene();
 
-    /** Draws the shopkeeper where they are now, and lights what is in reach. */
+    /** Lights the spot in reach, while there is something to do there. */
+    const lightSpots = () => {
+      const lit = game.panel ? null : offerAt(game)?.prompt.id;
+      for (const { site, glow } of current().spots) glow.setReady(site.id === lit);
+    };
+    /** Draws the shopkeeper where they are now. */
     const showActor = () => {
-      const { scene, world, spots } = current();
-      const { actor, site } = game.shopkeeper;
+      const { scene, world } = current();
+      const { actor } = game.shopkeeper;
       actorArt.placeActor(shopkeeper, actor.position);
       if (scene.id === "street") {
         streetArt.revealBehindRestaurant(world, shopkeeper, actorArt.ACTOR_BODY);
-      }
-      for (const spot of spots) {
-        spot.glow.setReady(spot.site === site && !game.panel);
       }
     };
     /** Draws what a command or a door has changed, and tells React at once. */
@@ -260,6 +305,7 @@ export function mountGame(
       // A press or drag begun in the other room must not act in this one.
       rig.dropGesture();
       redraw();
+      save();
     };
 
     const leave = () => {
@@ -364,9 +410,12 @@ export function mountGame(
       if (wasOpen !== (game.panel !== null)) (wasOpen ? closePanel : openPanel)();
       else if (game.destination) leave();
       else redraw();
+      if (command.type !== "walk" && command.type !== "approach") save();
       return reply;
     };
     const onFrame = (seconds: number) => {
+      unsaved += seconds;
+      if (unsaved >= SAVE_EVERY) save();
       shopArt.tickShop(views.shop.world, seconds);
       for (const { cue, spots } of Object.values(views)) {
         cue.tick(seconds);
@@ -399,7 +448,9 @@ export function mountGame(
     dispatch(command) {
       return send?.(command) ?? refuse("notNow");
     },
-    setPaused: pause.set,
+    setPaused(paused) {
+      if (paused || !elsewhere) pause.set(paused);
+    },
   };
 }
 
@@ -464,6 +515,14 @@ type Spot = Readonly<{
   isHit(px: Point): boolean;
   glow: DoorGlow;
 }>;
+
+/** For a spot with no art of its own to light. */
+const noGlow = (art: Container): DoorGlow => ({
+  art,
+  setReady() {},
+  flash() {},
+  tick() {},
+});
 
 /** `box` drawn in by `by` px on every side. */
 const inset = ({ left, top, right, bottom }: Box, by: number): Box => ({

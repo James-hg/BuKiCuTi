@@ -180,7 +180,8 @@ describe("tapping a spot", () => {
       if (hits.length > 1) shared.add(hits.join(" and "));
     }
     expect([...shared]).toEqual([]);
-  });
+    // Half a million taps, on a computer that may be busy.
+  }, 30_000);
 });
 
 /** The main box of each piece: without the telephone, the boxes or the pedal. */

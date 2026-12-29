@@ -12,17 +12,20 @@ import { createPortal } from "react-dom";
 import { refuse } from "@/game/core/commands";
 import type { Panel } from "@/game/core/snapshot";
 import { mountGame } from "@/game/renderer/mount";
+import { browserKeeper, goneOn, type Keeper, type Visit } from "@/save/keeper";
 import { BinPanel } from "./BinPanel";
 import { BookPanel } from "./BookPanel";
 import { CarriedItem } from "./CarriedItem";
 import { CratePanel } from "./CratePanel";
 import { FridgePanel } from "./FridgePanel";
 import styles from "./GameView.module.css";
+import { GuestPanel } from "./GuestPanel";
 import { IslandPanel } from "./IslandPanel";
 import { OrderPanel } from "./OrderPanel";
 import { PauseScreen } from "./PauseScreen";
 import type { Dispatch, PanelProps } from "./panels";
 import { Prompt } from "./Prompt";
+import { SignPanel } from "./SignPanel";
 import { DoorNews, StatusBar } from "./StatusBar";
 import { StovePanel } from "./StovePanel";
 import { NO_UI, nextUi } from "./uiState";
@@ -37,7 +40,11 @@ const PANELS: Partial<Record<Panel, ComponentType<PanelProps>>> = {
   stove: StovePanel,
   book: BookPanel,
   island: IslandPanel,
+  guests: GuestPanel,
+  sign: SignPanel,
 };
+
+const FIRST_VISIT: Visit = { awayMs: null, problem: null };
 
 /**
  * Hosts the game canvas. React never renders into `.host`, which belongs to
@@ -49,8 +56,11 @@ export function GameView() {
   const [error, setError] = useState<string | null>(null);
   /** As the renderer last said. It alone decides. */
   const [paused, setPaused] = useState(false);
+  /** For the pause screen: how long the player was away, and trouble with the save. */
+  const [visit, setVisit] = useState(FIRST_VISIT);
   const [{ ui, takeFocus }, update] = useReducer(nextUi, NO_UI);
   const gameRef = useRef<ReturnType<typeof mountGame> | null>(null);
+  const keeperRef = useRef<Keeper | null>(null);
   /** The open sheet's dialog. */
   const [sheet, setSheet] = useState<HTMLDialogElement | null>(null);
   const findSheet = useCallback(
@@ -61,18 +71,24 @@ export function GameView() {
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
+    const keeper = browserKeeper();
     const game = mountGame(
       host,
       setError,
       (next) => update({ type: "show", ui: next }),
       setPaused,
+      keeper,
+      setVisit,
     );
     gameRef.current = game;
+    keeperRef.current = keeper;
     return () => {
       gameRef.current = null;
+      keeperRef.current = null;
       game.dispose();
       update({ type: "reset" });
       setPaused(false);
+      setVisit(FIRST_VISIT);
     };
   }, [attempt]);
 
@@ -82,7 +98,10 @@ export function GameView() {
   );
 
   const pause = useCallback(() => gameRef.current?.setPaused(true), []);
-  const resume = useCallback(() => gameRef.current?.setPaused(false), []);
+  const resume = useCallback(() => {
+    gameRef.current?.setPaused(false);
+    setVisit(goneOn);
+  }, []);
 
   const activate = useCallback(
     (focused: boolean) => {
@@ -98,13 +117,26 @@ export function GameView() {
     setAttempt((current) => current + 1);
   };
 
+  const startOver = async () => {
+    await keeperRef.current?.startOver();
+    retry();
+  };
+
   const OpenPanel = ui?.panel ? PANELS[ui.panel] : undefined;
 
   return (
     <main className={styles.root}>
       {/* It opens after any sheet, so it lies on top. First in the page, as Tab
           goes on from where this was: from the end it would leave the page. */}
-      {ui && paused && <PauseScreen game={ui} onContinue={resume} />}
+      {ui && paused && (
+        <PauseScreen
+          game={ui}
+          visit={visit}
+          onContinue={resume}
+          onStartOver={startOver}
+          onRetry={retry}
+        />
+      )}
       <div ref={hostRef} className={styles.host} data-testid="game-host" />
       <div className={styles.overlay}>
         <h1 className={styles.title}>BuKi</h1>

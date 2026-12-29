@@ -8,7 +8,15 @@ import { isContinueKey, PauseScreen } from "./PauseScreen";
 // real dialog: those are checked in a browser.
 const base = new Game().snapshot();
 const render = (changed: Partial<GameSnapshot> = {}) =>
-  renderToStaticMarkup(<PauseScreen game={{ ...base, ...changed }} onContinue={() => {}} />);
+  renderToStaticMarkup(
+    <PauseScreen
+      game={{ ...base, ...changed }}
+      visit={{ awayMs: null, problem: null }}
+      onContinue={() => {}}
+      onStartOver={() => {}}
+      onRetry={() => {}}
+    />,
+  );
 
 /** The text of the element with this id. */
 const byId = (html: string, id: string) =>
