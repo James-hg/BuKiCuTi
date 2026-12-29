@@ -41,18 +41,34 @@ export const FORM_FIELD =
  * "still loading or failed". `onUi` gets the new game, and then each change to
  * it: a command's before `dispatch` returns, so what is shown never lags behind
  * a press. `dispatch` refuses everything until the game is ready.
- * Neither callback runs, and everything is refused, after `dispose`.
+ * No callback runs, and everything is refused, after `dispose`.
+ *
+ * The game can be paused, by `setPaused` or by the player looking away: see
+ * `pauseSwitch`. Paused, nothing moves and `dispatch` refuses, but the picture
+ * is still drawn. `onPause` hears each change, at once if the page is hidden.
  */
 export function mountGame(
   host: HTMLElement,
   onError: (message: string) => void,
   onUi: (game: GameSnapshot) => void,
-): { dispose(): void; dispatch(command: Command): Reply } {
+  onPause: (paused: boolean) => void,
+): {
+  dispose(): void;
+  dispatch(command: Command): Reply;
+  setPaused(paused: boolean): void;
+} {
   let disposed = false;
   let teardown: (() => void) | null = null;
   let send: ((command: Command) => Reply) | null = null;
+  /** Forgets a press or drag under way, so it cannot act after a pause. */
+  let dropGesture = () => {};
+  const pause = pauseSwitch(document, window, (paused) => {
+    if (paused) dropGesture();
+    onPause(paused);
+  });
 
   const release = () => {
+    pause.close();
     send = null;
     const run = teardown;
     teardown = null;
@@ -199,10 +215,10 @@ export function mountGame(
     const rig = attachCamera(
       app,
       current,
-      () => busy() || move !== null,
+      () => pause.paused() || busy() || move !== null,
       (camera) => resettle(camera),
       (point) => {
-        if (busy()) return;
+        if (pause.paused() || busy()) return;
         const { spots, cue, world } = current();
         const px = project(point);
         // Sites stand upright, so test their painted shapes before the ground.
@@ -217,6 +233,7 @@ export function mountGame(
       },
     );
     detachCamera = rig.detach;
+    dropGesture = rig.dropGesture;
 
     /** The street view left behind, to come back to. */
     let outdoors: Camera | null = null;
@@ -329,7 +346,7 @@ export function mountGame(
 
     send = (command) => {
       // `arrive` is this renderer's own, sent when the move through a door ends.
-      if (command.type === "arrive") return refuse("notNow");
+      if (command.type === "arrive" || pause.paused()) return refuse("notNow");
       const reply = game.dispatch(command);
       if (!reply.ok) return reply;
       if (command.type === "closePanel") closePanel();
@@ -352,7 +369,7 @@ export function mountGame(
       move = null;
       done();
     };
-    stopGame = runGame(app, game, onFrame, showActor, publish);
+    stopGame = runGame(app, game, pause.paused, onFrame, showActor, publish);
   };
 
   start().catch((error: unknown) => {
@@ -369,6 +386,43 @@ export function mountGame(
     },
     dispatch(command) {
       return send?.(command) ?? refuse("notNow");
+    },
+    setPaused: pause.set,
+  };
+}
+
+/**
+ * Holds whether the game is paused. It pauses when `page` is hidden or `view`
+ * loses focus, at once if the page is hidden already, and only `set(false)`
+ * lets it go. `onChange` hears each real change, and nothing after `close`.
+ */
+export function pauseSwitch(
+  page: Pick<Document, "hidden" | "addEventListener" | "removeEventListener">,
+  view: Pick<Window, "addEventListener" | "removeEventListener">,
+  onChange: (paused: boolean) => void,
+): Readonly<{ paused(): boolean; set(paused: boolean): void; close(): void }> {
+  let paused = false;
+  let closed = false;
+  const set = (next: boolean) => {
+    if (closed || next === paused) return;
+    paused = next;
+    onChange(paused);
+  };
+  const away = () => set(true);
+  const onVisibility = () => {
+    if (page.hidden) away();
+  };
+  page.addEventListener("visibilitychange", onVisibility);
+  view.addEventListener("blur", away);
+  onVisibility();
+
+  return {
+    paused: () => paused,
+    set,
+    close() {
+      closed = true;
+      page.removeEventListener("visibilitychange", onVisibility);
+      view.removeEventListener("blur", away);
     },
   };
 }
@@ -428,11 +482,12 @@ export function publisher(
 /**
  * Runs `game` on Pixi's ticker, its only clock. `onFrame` gets every frame's
  * seconds, `draw` runs on each new actor and `publish` once a frame. A hidden
- * page stops time. Returns the disposer.
+ * page stops time, and so does `paused`. Returns the disposer.
  */
 function runGame(
   app: Application,
   game: Game,
+  paused: () => boolean,
   onFrame: (seconds: number) => void,
   draw: () => void,
   publish: () => void,
@@ -448,6 +503,8 @@ function runGame(
   show();
 
   const step = () => {
+    // Skipped, not saved up. Pixi still draws, so a resize shows.
+    if (paused()) return;
     // Pixi holds a frame to 0.1 s at most, so a stall slows the game down.
     const seconds = app.ticker.deltaMS / 1000;
     game.tick(seconds);

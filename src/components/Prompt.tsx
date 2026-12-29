@@ -4,14 +4,17 @@ import type { Site } from "../game/types";
 import { ignoreHeldEnter } from "./keys";
 import styles from "./Prompt.module.css";
 
-/** A fresh press of E on its own, outside text fields. */
-export function isActivation(event: KeyboardEvent): boolean {
-  if (event.key !== "e" && event.key !== "E") return false;
-  // A repeat means E was already held, perhaps since before the prompt showed.
+/** A fresh press of `letter`, given in lower case, on its own and outside text fields. */
+export function isFreshPress(event: KeyboardEvent, letter: string): boolean {
+  if (event.key.toLowerCase() !== letter) return false;
+  // A repeat means the key was already held, perhaps since before anyone listened.
   if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return false;
   const target = event.target as Partial<Element> | null;
   return !target?.closest?.(FORM_FIELD);
 }
+
+/** A fresh press of E, which does what the prompt says. */
+export const isActivation = (event: KeyboardEvent): boolean => isFreshPress(event, "e");
 
 /**
  * Offers what can be done at `site`, by click or by E. The key is heard only

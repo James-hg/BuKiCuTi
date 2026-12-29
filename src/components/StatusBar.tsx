@@ -1,13 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { GameSnapshot } from "../game/core/snapshot";
 import { orderState } from "../game/trade/orderBook";
 import { dollars, timeOfDay } from "./format";
+import { ignoreHeldEnter } from "./keys";
+import { isFreshPress } from "./Prompt";
 import styles from "./StatusBar.module.css";
 
 /** The shown time moves in steps of this many minutes, so it is calm to look at. */
 const STEP_MIN = 5;
+
+/** The day and the time, as the bar and the pause screen say them. */
+export const dayAndTime = ({ day, minuteOfDay }: GameSnapshot): string =>
+  `Day ${day} · ${timeOfDay(minuteOfDay - (minuteOfDay % STEP_MIN))}`;
 
 /** What is said of `count` deliveries waiting at the door, or "" of none. */
 export const doorNews = (count: number): string =>
@@ -24,21 +30,56 @@ export const arrivalNews = (before: number, after: number): string =>
 const atDoor = ({ orders, now }: GameSnapshot) =>
   orders.filter((order) => orderState(order, now) === "atDoor").length;
 
+/** A fresh press of P, which pauses unless a panel is open. */
+export const isPauseKey = (event: KeyboardEvent, game: GameSnapshot): boolean =>
+  !game.panel && isFreshPress(event, "p");
+
 /**
- * The day, the time, the cash and any delivery waiting. Clicks pass through to
- * the game. Only the delivery line is a live region: a screen reader must not be
+ * The day, the time, the cash and any delivery waiting, with the Pause button
+ * beside them if there is an `onPause` to call. Clicks pass through the bar to the game, but not through the
+ * button. Only the delivery line is a live region: a screen reader must not be
  * told each time the clock moves.
  */
-export function StatusBar({ game }: { game: GameSnapshot }) {
-  const { day, minuteOfDay, cashCents } = game;
+export function StatusBar({
+  game,
+  onPause,
+}: Readonly<{ game: GameSnapshot; onPause?: () => void }>) {
+  useEffect(() => {
+    if (!onPause) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!isPauseKey(event, game)) return;
+      event.preventDefault();
+      onPause();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [game, onPause]);
+
   return (
-    <div className={styles.bar}>
-      <p>{`Day ${day} · ${timeOfDay(minuteOfDay - (minuteOfDay % STEP_MIN))}`}</p>
-      <p>{dollars(cashCents)}</p>
-      {/* Always in the page, so that a screen reader hears it fill. */}
-      <p className={styles.door} role="status">
-        {doorNews(atDoor(game))}
-      </p>
+    <div className={styles.top}>
+      <div className={styles.bar}>
+        <p>{dayAndTime(game)}</p>
+        <p>{dollars(game.cashCents)}</p>
+        {/* Always in the page, so that a screen reader hears it fill. */}
+        <p className={styles.door} role="status">
+          {doorNews(atDoor(game))}
+        </p>
+      </div>
+      {onPause && (
+        <button
+          type="button"
+          className={styles.pause}
+          aria-label="Pause"
+          aria-keyshortcuts="P"
+          onClick={onPause}
+          onKeyDown={ignoreHeldEnter}
+        >
+          <span className={styles.bars} aria-hidden="true" />
+          <kbd className={styles.key} aria-hidden="true">
+            P
+          </kbd>
+        </button>
+      )}
     </div>
   );
 }
