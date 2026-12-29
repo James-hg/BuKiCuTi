@@ -1,4 +1,11 @@
 /* GameView places it, and lets clicks through. */
+.top {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 100%;
+}
+
 .bar {
   display: grid;
   grid-template-columns: auto auto;
@@ -13,6 +20,49 @@
   font-weight: 600;
   /* Every digit as wide as the next, so the bar holds still as time passes. */
   font-variant-numeric: tabular-nums;
+}
+
+/* The one thing here that takes clicks. */
+.pause {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 10px 0 14px;
+  border: 2px solid var(--pine);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--pine);
+  font: inherit;
+  font-weight: 600;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+/* The paper to both sides keeps the ring visible over dark floorboards. */
+.pause:focus-visible {
+  outline: 3px solid var(--pine);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 8px var(--paper);
+}
+
+/* Two upright strokes: the pause sign. */
+.bars {
+  width: 12px;
+  height: 14px;
+  border-inline: 4px solid currentColor;
+}
+
+.key {
+  min-width: 22px;
+  padding: 1px 5px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: center;
 }
 
 /* The delivery line, under the time and the cash. */

@@ -1,9 +1,9 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { Game } from "../game/core/game";
 import { gameInShop, openAt } from "../game/core/game.fake";
 import type { GameSnapshot } from "../game/core/snapshot";
-import { arrivalNews, DoorNews, doorNews, StatusBar } from "./StatusBar";
+import { arrivalNews, DoorNews, doorNews, isPauseKey, StatusBar } from "./StatusBar";
 
 // Its place, and clicks passing through it, are checked in a browser.
 const base = new Game().snapshot();
@@ -101,6 +101,56 @@ it.each([
   [1, 0, ""],
 ])("tells of arrivals only, from %i waiting to %i", (before, after, words) => {
   expect(arrivalNews(before, after)).toBe(words);
+});
+
+describe("the Pause button", () => {
+  const html = renderToStaticMarkup(<StatusBar game={base} onPause={() => {}} />);
+  const [button] = html.match(/<button[\s\S]*<\/button>/)!;
+
+  it("is a button named Pause, with P as its shortcut", () => {
+    expect(button).toMatch(/^<button [^>]*type="button"/);
+    expect(button).toContain('aria-label="Pause"');
+    expect(button).toContain('aria-keyshortcuts="P"');
+    expect(button).toMatch(/<kbd[^>]*aria-hidden="true"[^>]*>P<\/kbd>/);
+  });
+
+  it("adds no live region, and is not there with nothing to call", () => {
+    expect(live(html)).toEqual([""]);
+    expect(render()).not.toContain("<button");
+  });
+});
+
+describe("isPauseKey", () => {
+  const key = (fields: Partial<KeyboardEvent> = {}) =>
+    ({
+      key: "p",
+      repeat: false,
+      ctrlKey: false,
+      metaKey: false,
+      altKey: false,
+      target: null,
+      ...fields,
+    }) as KeyboardEvent;
+
+  it.each(["p", "P"])("takes a fresh press of %s", (pressed) => {
+    expect(isPauseKey(key({ key: pressed }), base)).toBe(true);
+  });
+
+  it.each([
+    ["a held key repeating", { repeat: true }],
+    ["Ctrl+P", { ctrlKey: true }],
+    ["Cmd+P", { metaKey: true }],
+    ["Alt+P", { altKey: true }],
+    ["another key", { key: "e" }],
+    ["PageUp", { key: "PageUp" }],
+    ["typing in a text field", { target: { closest: () => ({}) } as unknown as EventTarget }],
+  ])("ignores %s", (_, fields) => {
+    expect(isPauseKey(key(fields), base)).toBe(false);
+  });
+
+  it("does nothing while a panel is open", () => {
+    expect(isPauseKey(key(), { ...base, panel: "orders" })).toBe(false);
+  });
 });
 
 it("starts silent inside a sheet, even with a delivery already waiting", () => {

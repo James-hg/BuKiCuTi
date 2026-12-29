@@ -18,6 +18,7 @@ import { CratePanel } from "./CratePanel";
 import { FridgePanel } from "./FridgePanel";
 import styles from "./GameView.module.css";
 import { OrderPanel } from "./OrderPanel";
+import { PauseScreen } from "./PauseScreen";
 import type { Dispatch, PanelProps } from "./panels";
 import { Prompt } from "./Prompt";
 import { DoorNews, StatusBar } from "./StatusBar";
@@ -39,6 +40,8 @@ export function GameView() {
   const hostRef = useRef<HTMLDivElement>(null);
   const [attempt, setAttempt] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  /** As the renderer last said. It alone decides. */
+  const [paused, setPaused] = useState(false);
   const [{ ui, takeFocus }, update] = useReducer(nextUi, NO_UI);
   const gameRef = useRef<ReturnType<typeof mountGame> | null>(null);
   /** The open sheet's dialog. */
@@ -51,14 +54,18 @@ export function GameView() {
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
-    const game = mountGame(host, setError, (next) =>
-      update({ type: "show", ui: next }),
+    const game = mountGame(
+      host,
+      setError,
+      (next) => update({ type: "show", ui: next }),
+      setPaused,
     );
     gameRef.current = game;
     return () => {
       gameRef.current = null;
       game.dispose();
       update({ type: "reset" });
+      setPaused(false);
     };
   }, [attempt]);
 
@@ -66,6 +73,9 @@ export function GameView() {
     (command) => gameRef.current?.dispatch(command) ?? refuse("notNow"),
     [],
   );
+
+  const pause = useCallback(() => gameRef.current?.setPaused(true), []);
+  const resume = useCallback(() => gameRef.current?.setPaused(false), []);
 
   const activate = useCallback(
     (focused: boolean) => {
@@ -85,6 +95,9 @@ export function GameView() {
 
   return (
     <main className={styles.root}>
+      {/* It opens after any sheet, so it lies on top. First in the page, as Tab
+          goes on from where this was: from the end it would leave the page. */}
+      {ui && paused && <PauseScreen game={ui} onContinue={resume} />}
       <div ref={hostRef} className={styles.host} data-testid="game-host" />
       <div className={styles.overlay}>
         <h1 className={styles.title}>BuKi</h1>
@@ -112,7 +125,7 @@ export function GameView() {
       </div>
       {ui && (
         <div className={styles.corner}>
-          <StatusBar game={ui} />
+          <StatusBar game={ui} onPause={pause} />
           {ui.hands && <CarriedItem hands={ui.hands} />}
         </div>
       )}
