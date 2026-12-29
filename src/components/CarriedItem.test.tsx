@@ -1,14 +1,20 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
+import { Game } from "../game/core/game";
 import { mushrooms } from "../game/kitchen/lot.fake";
 import { CarriedItem } from "./CarriedItem";
 
+const base = new Game().snapshot();
 // Its place, and clicks passing through it, are checked in a browser.
 const chip = (grams: number, wear = 0) =>
-  renderToStaticMarkup(<CarriedItem hands={mushrooms(grams, wear)} />);
+  renderToStaticMarkup(<CarriedItem game={{ ...base, hands: mushrooms(grams, wear) }} />);
 
 it("says what is in hand, how much, and how it has kept", () => {
   expect(chip(200)).toMatch(/^<p[^>]*>Carrying Mushrooms · 200 g · Fresh<\/p>$/);
+});
+
+it("is not there with empty hands", () => {
+  expect(renderToStaticMarkup(<CarriedItem game={base} />)).toBe("");
 });
 
 it("says a heavy load in kilograms", () => {

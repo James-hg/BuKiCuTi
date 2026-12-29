@@ -64,17 +64,11 @@ export class Storage {
    * spoiled. Null, with nothing taken, if there is too little of any of it.
    */
   weighOut(needs: readonly Need[]): Portion[] | null {
-    const usable = (need: Need) =>
-      this.portions
-        .filter((each) => each.lot.foodId === need.foodId && conditionOf(each) !== "Spoiled")
-        .sort((a, b) => b.wear - a.wear);
-    const short = needs.some(
-      (need) => usable(need).reduce((sum, { grams }) => sum + grams, 0) < need.grams,
-    );
-    if (short) return null;
+    if (missingFood(this.portions, needs).length) return null;
     return needs.flatMap((need) => {
       let wanted = need.grams;
-      return usable(need).flatMap((portion) => {
+      const oldestFirst = usable(this.portions, need).sort((a, b) => b.wear - a.wear);
+      return oldestFirst.flatMap((portion) => {
         const grams = Math.min(wanted, portion.grams);
         wanted -= grams;
         return grams > 0 ? [this.remove(portion, grams)] : [];
@@ -104,6 +98,17 @@ export class Storage {
     this.ready = trays;
   }
 }
+
+/** The loose food there is for a need. Spoiled food does not count. */
+const usable = (contents: readonly Portion[], { foodId }: Need): Portion[] =>
+  contents.filter((each) => each.lot.foodId === foodId && conditionOf(each) !== "Spoiled");
+
+/** What `contents` is short of to meet these needs, and by how much. */
+export const missingFood = (contents: readonly Portion[], needs: readonly Need[]): Need[] =>
+  needs.flatMap((need) => {
+    const here = usable(contents, need).reduce((sum, { grams }) => sum + grams, 0);
+    return here < need.grams ? [{ ...need, grams: need.grams - here }] : [];
+  });
 
 export const join = (a: Portion, b: Portion): Portion => ({
   lot: a.lot,

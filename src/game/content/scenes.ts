@@ -133,5 +133,8 @@ export const shop: Scene = Object.freeze({
     shopSpots.orders,
     shopSpots.crate,
     shopSpots.bin,
+    serviceSpots.stove,
+    serviceSpots.book,
+    serviceSpots.island,
   ]),
 });

@@ -83,13 +83,16 @@ describe("shop fixture", () => {
     expect(shopOpen).toHaveLength(53);
   });
 
-  it("lists the exit, the fridge and all three spots", () => {
+  it("lists the exit, the fridge and every spot in use", () => {
     expect(shop.sites).toEqual([
       { id: "exit", cell: { x: 2, y: 7 }, approach: { x: 2, y: 6 }, label: "Exit" },
       { id: "fridge", cell: { x: 8, y: 1 }, approach: { x: 8, y: 2 }, label: "Inspect fridge" },
       { id: "orders", cell: { x: 0, y: 5 }, approach: { x: 0, y: 6 }, label: "Order food" },
       { id: "crate", cell: { x: 4, y: 7 }, approach: { x: 4, y: 6 }, label: "Check deliveries" },
       { id: "bin", cell: { x: 9, y: 4 }, approach: { x: 8, y: 4 }, label: "Use bin" },
+      serviceSpots.stove,
+      serviceSpots.book,
+      serviceSpots.island,
     ]);
   });
 
@@ -106,7 +109,7 @@ describe("shop fixture", () => {
       crate: { id: "crate", cell: { x: 4, y: 7 }, approach: { x: 4, y: 6 }, label: "Check deliveries" },
       bin: { id: "bin", cell: { x: 9, y: 4 }, approach: { x: 8, y: 4 }, label: "Use bin" },
     });
-    expect(shop.sites.slice(2)).toEqual(Object.values(shopSpots));
+    expect(shop.sites.slice(2, 5)).toEqual(Object.values(shopSpots));
     expect(Object.values(shopSpots).every((spot) => shop.sites.includes(spot))).toBe(true);
   });
 
@@ -125,7 +128,8 @@ describe("shop fixture", () => {
   });
 
   it("gives every spot a place of its own to stand", () => {
-    const places = [...shop.sites, ...Object.values(serviceSpots)].map(({ approach }) => key(approach));
+    const spots = new Set([...shop.sites, ...Object.values(serviceSpots)]);
+    const places = [...spots].map(({ approach }) => key(approach));
     expect(new Set(places).size).toBe(places.length);
   });
 

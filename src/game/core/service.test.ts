@@ -107,9 +107,14 @@ describe("learning the broth", () => {
     must(game, { type: "study" });
     expect(game.snapshot().recipe).toEqual({ taughtBy: teacher, lastTry: null, tries: 0, learned: false });
     expect(game.snapshot().work).toMatchObject({ what: "study", until: game.clock.now + 20 });
-    refused(game, { type: "closePanel" }, "busy");
-    wait(game, 20);
+    // Putting the sheet away stops nothing, and frees nobody.
+    must(game, { type: "closePanel" });
+    refused(game, { type: "interact" }, "busy");
+    wait(game, 19);
+    expect(game.work).not.toBeNull();
+    wait(game, 1);
     expect(game.work).toBeNull();
+    open(game, panel);
     refused(game, { type: "study" }, "notNow");
     open(game, "stove");
     refused(game, { type: "practise", steps: ["brownOnions"] }, "badSteps");

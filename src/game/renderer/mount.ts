@@ -120,9 +120,10 @@ export function mountGame(
     addBackdrop(app);
     const game = new Game();
     const crateGlow = spotArt.createCrateGlow();
-    // Boxes come and go with the snapshot that tells of them, seen or not.
+    // The shop changes with the snapshot that tells of it, seen or not.
     const publish = publisher(game, (snapshot) => {
       showBoxes();
+      showService(snapshot);
       onUi(snapshot);
     });
     const shopkeeper = actorArt.drawActor();
@@ -174,6 +175,14 @@ export function mountGame(
       const full = crateHasBoxes(game);
       shopArt.setCrateFull(views.shop.world, full);
       crateGlow.setFull(full);
+    };
+    const showService = ({ island, stove }: GameSnapshot) => {
+      shopArt.setTrays(views.shop.world, island.trays.length > 0);
+      shopArt.setStove(views.shop.world, {
+        broth: stove.servings > 0 || stove.brothReadyAt !== null,
+        // As many as there are burners.
+        pots: stove.pots.length as 0 | 1 | 2,
+      });
     };
     const current = () => views[game.shopkeeper.scene.id];
     /** The site the shopkeeper stands at, with its frame and glow. */
@@ -347,15 +356,18 @@ export function mountGame(
     send = (command) => {
       // `arrive` is this renderer's own, sent when the move through a door ends.
       if (command.type === "arrive" || pause.paused()) return refuse("notNow");
+      const wasOpen = game.panel !== null;
       const reply = game.dispatch(command);
       if (!reply.ok) return reply;
-      if (command.type === "closePanel") closePanel();
-      else if (command.type !== "interact") redraw();
-      else if (game.panel) openPanel();
-      else leave();
+      // By what became of the panel: the night shuts one too, and E at a spot
+      // may open nothing at all.
+      if (wasOpen !== (game.panel !== null)) (wasOpen ? closePanel : openPanel)();
+      else if (game.destination) leave();
+      else redraw();
       return reply;
     };
     const onFrame = (seconds: number) => {
+      shopArt.tickShop(views.shop.world, seconds);
       for (const { cue, spots } of Object.values(views)) {
         cue.tick(seconds);
         for (const { glow } of spots) glow.tick(seconds);

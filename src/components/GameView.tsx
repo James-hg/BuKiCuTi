@@ -13,16 +13,20 @@ import { refuse } from "@/game/core/commands";
 import type { Panel } from "@/game/core/snapshot";
 import { mountGame } from "@/game/renderer/mount";
 import { BinPanel } from "./BinPanel";
+import { BookPanel } from "./BookPanel";
 import { CarriedItem } from "./CarriedItem";
 import { CratePanel } from "./CratePanel";
 import { FridgePanel } from "./FridgePanel";
 import styles from "./GameView.module.css";
+import { IslandPanel } from "./IslandPanel";
 import { OrderPanel } from "./OrderPanel";
 import { PauseScreen } from "./PauseScreen";
 import type { Dispatch, PanelProps } from "./panels";
 import { Prompt } from "./Prompt";
 import { DoorNews, StatusBar } from "./StatusBar";
+import { StovePanel } from "./StovePanel";
 import { NO_UI, nextUi } from "./uiState";
+import { WorkNote } from "./WorkNote";
 
 /** What is drawn for each open panel. One without an entry draws nothing. */
 const PANELS: Partial<Record<Panel, ComponentType<PanelProps>>> = {
@@ -30,6 +34,9 @@ const PANELS: Partial<Record<Panel, ComponentType<PanelProps>>> = {
   orders: OrderPanel,
   crate: CratePanel,
   bin: BinPanel,
+  stove: StovePanel,
+  book: BookPanel,
+  island: IslandPanel,
 };
 
 /**
@@ -126,7 +133,8 @@ export function GameView() {
       {ui && (
         <div className={styles.corner}>
           <StatusBar game={ui} onPause={pause} />
-          {ui.hands && <CarriedItem hands={ui.hands} />}
+          <CarriedItem game={ui} />
+          {!sheet && <WorkNote game={ui} />}
         </div>
       )}
       {ui && OpenPanel && (
@@ -138,6 +146,9 @@ export function GameView() {
           inside it. The order sheet says its own. */}
       {ui?.panel && ui.panel !== "orders" && sheet &&
         createPortal(<DoorNews game={ui} />, sheet)}
+      {/* Just above the buttons at the foot of the sheet, moving nothing. */}
+      {ui?.panel && sheet &&
+        createPortal(<WorkNote game={ui} onSheet />, sheet.querySelector("footer")!)}
     </main>
   );
 }
