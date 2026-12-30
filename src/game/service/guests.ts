@@ -78,16 +78,28 @@ export const practiceVisits = (day: number, opensAt: number): Guest[] =>
     visit(`guest-${day}-${i + 1}`, i % GUEST_LOOKS, wants, opensAt + after),
   );
 
+/** How far apart guests come, and how often each pot is wanted. One left out is not wanted. */
+export type VisitRules = Readonly<{
+  gap?: Readonly<{ least: number; most: number }>;
+  wanted?: Readonly<Partial<Record<PotId, number>>>;
+}>;
+
 /** Who comes on `day`. The same seed gives the same guests, so a reload changes nobody. */
-export function drawVisits(seed: number, day: number, opensAt: number, closesAt: number): Guest[] {
+export function drawVisits(
+  seed: number,
+  day: number,
+  opensAt: number,
+  closesAt: number,
+  { gap = GUEST_GAP, wanted = wantedShare }: VisitRules = {},
+): Guest[] {
   const { between, pick } = dice(seed + day * 7919);
-  const wishes = potIds.flatMap((id) => Array<PotId>(wantedShare[id]).fill(id));
+  const wishes = potIds.flatMap((id) => Array<PotId>(wanted[id] ?? 0).fill(id));
   const guests: Guest[] = [];
   let at = opensAt + FIRST_GUEST_AFTER;
   while (at <= closesAt - LAST_GUEST_BEFORE_CLOSING) {
     const look = between(0, GUEST_LOOKS - 1);
     guests.push(visit(`guest-${day}-${guests.length + 1}`, look, pick(wishes), at));
-    at += between(GUEST_GAP.least, GUEST_GAP.most);
+    at += between(gap.least, gap.most);
   }
   return guests;
 }

@@ -57,6 +57,26 @@ describe("who comes", () => {
     expect(new Set(all.map(({ look }) => look))).toEqual(new Set([0, 1, 2]));
   });
 
+  it("has not changed for a shop with no story", () => {
+    const of = (seed: number, day: number, closes: number) =>
+      drawVisits(seed, day, OPEN, closes).map(({ arrivesAt, wants, look }) => [arrivesAt, wants, look]);
+    expect(of(1, 2, 900)).toEqual([
+      [665, "mushroom", 1], [697, "mushroom", 1], [722, "house", 0], [760, "house", 1],
+      [791, "house", 2], [814, "house", 2], [848, "garden", 1], [874, "garden", 2],
+    ]);
+    expect(of(42, 5, 780)).toEqual([[665, "house", 0], [692, "mushroom", 1], [714, "house", 2], [740, "mushroom", 0]]);
+  });
+
+  it("can come closer together, or want fewer pots", () => {
+    const usual = drawVisits(5, 2, OPEN, 900);
+    expect(drawVisits(5, 2, OPEN, 900, {})).toEqual(usual);
+    const close = drawVisits(5, 2, OPEN, 900, { gap: { least: 10, most: 10 } });
+    expect(close.map(({ arrivesAt }) => arrivesAt).slice(0, 3)).toEqual([665, 675, 685]);
+    const plain = drawVisits(5, 2, OPEN, 900, { wanted: { garden: 1 } });
+    expect(new Set(plain.map(({ wants }) => wants))).toEqual(new Set(["garden"]));
+    expect(plain.map(({ arrivesAt }) => arrivesAt)).toEqual(usual.map(({ arrivesAt }) => arrivesAt));
+  });
+
   it("is three guests on the practice day, none of whom needs beef", () => {
     expect(practiceVisits(1, 600).map(({ arrivesAt, wants }) => [arrivesAt, wants])).toEqual([
       [603, "garden"], [635, "mushroom"], [670, "garden"],

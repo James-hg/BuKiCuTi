@@ -39,7 +39,7 @@ export type PotId = keyof typeof menu;
 export const potIds = Object.keys(menu) as PotId[];
 export const isPotId = (id: string): id is PotId => Object.hasOwn(menu, id);
 
-/** One batch of Grandpa's broth. */
+/** One batch of broth. */
 export const brothNeeds: readonly Need[] = [
   { foodId: "onions", grams: 500 },
   { foodId: "beefBones", grams: 1000 },

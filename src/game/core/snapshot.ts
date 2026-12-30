@@ -8,6 +8,7 @@ import type { Tray } from "../kitchen/tray";
 import type { Phase } from "../service/day";
 import type { GuestState } from "../service/guests";
 import type { DayResult } from "../service/result";
+import type { StoryData } from "../story/story";
 import type { AlertsData } from "../trade/alerts";
 import type { Order } from "../trade/orderBook";
 import type { Report } from "../trade/report";
@@ -100,6 +101,8 @@ export type GameSnapshot = Readonly<{
   }>;
   /** How today went, so far. */
   result: DayResult;
+  /** `mayChoose`: what to do for those who wait can be chosen now, at the sign. */
+  story: StoryData & Readonly<{ mayChoose: boolean }>;
   orders: readonly Order[];
   report: Report;
   stock: Readonly<{

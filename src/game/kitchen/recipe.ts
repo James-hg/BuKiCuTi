@@ -2,14 +2,14 @@ import { brothSteps, type BrothStep } from "../content/menu";
 
 export type Teacher = "book" | "cook";
 export type RecipeData = Readonly<{
-  /** Who explained the missing step. Null while Grandpa's page is a riddle. */
+  /** Who explained the missing step. Null while the stained page is a riddle. */
   taughtBy: Teacher | null;
   /** How the last practice batch went. */
   lastTry: "good" | "burnt" | null;
   tries: number;
 }>;
 
-/** What the player knows of Grandpa's broth: first told, then done. */
+/** What the player knows of the broth: first told, then done. */
 export class Recipe {
   taughtBy: Teacher | null = null;
   lastTry: "good" | "burnt" | null = null;
