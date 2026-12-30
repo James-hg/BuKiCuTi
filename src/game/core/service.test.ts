@@ -518,7 +518,7 @@ describe("the day", () => {
     open(game, "sign");
     must(game, { type: "sleep" });
     expect(game.snapshot().result).toEqual({
-      served: 0, lost: {}, soldCents: 0, cafeCents: 0, foodCents: 0, orderedCents: 0, binnedGrams: 0,
+      served: 0, lost: {}, soldCents: 0, cafeCents: 0, foodCents: 0, orderedCents: 0, teaCents: 0, binnedGrams: 0,
     });
   });
 

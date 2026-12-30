@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { Game } from "../../game/core/game";
 import { gameInShop, openAt } from "../../game/core/game.fake";
-import { must } from "../ShopNews.fake";
+import { makePot, must, teaLunch, until } from "../ShopNews.fake";
 import { SignPanel } from "../SignPanel";
 import { draw, words } from "../StovePanel.fake";
 import { Journal } from "./Journal";
@@ -269,8 +269,21 @@ describe("the page on the line", () => {
     expect(said).toContain("Since");
     expect(said.match(/Open for/g)).toHaveLength(story.shifts.length);
     expect(said).toContain("Chosen A smaller menu");
-    expect(said).toContain("Chosen Leave it as it is");
+    // Before the line there was nothing to choose.
+    expect(said.match(/Chosen/g)).toHaveLength(since.length);
     expect(said).not.toMatch(/Nobody has paid|best|better|worse|score/i);
+  });
+
+  it("says what tea cost and did, for the lunches that had any", () => {
+    expect(page(judged(), "waiting")).not.toMatch(/tea|cups/i);
+    const game = teaLunch();
+    makePot(game);
+    until(game, () => game.guests.toAsk(game.clock.now) !== undefined);
+    // With tea in hand, E at the door pours it.
+    openAt(game, "guests");
+    until(game, () => !game.day.inService);
+    expect(snap(game).result.teaCents).toBe(100);
+    expect(page(game, "waiting")).toContain("Spent on tea ¥1.00 Cups poured 1 Stayed for the tea 0");
   });
 
   it("says so plainly when nobody has paid since", () => {

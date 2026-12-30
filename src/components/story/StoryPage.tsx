@@ -7,16 +7,23 @@ import { StoryCard } from "./StoryCard";
 import styles from "./StoryCard.module.css";
 import { answerName, beforeAndSince, foundingText, leftOf, PAGE_TITLES } from "./words";
 
-/** One lunch with all the page says of it. */
-function Lunch({ shift }: Readonly<{ shift: Shift }>) {
+/** One lunch with all the page says of it. `chosen`: there was already something to choose. */
+function Lunch({ shift, chosen }: Readonly<{ shift: Shift; chosen: boolean }>) {
   const rows = [
     ["Open for", duration(shift.minutes)],
-    ["Chosen", answerName(shift.welcome)],
+    ...(chosen ? [["Chosen", answerName(shift.welcome)] as const] : []),
     ["Came", shift.came],
     ["Paid", shift.paid],
     ["Left", leftOf(shift)],
     ["Longest wait", shift.longestWait === null ? "nobody ordered" : duration(shift.longestWait)],
     ["Sales", yuan(shift.soldCents)],
+    ...(shift.teaCents
+      ? ([
+          ["Spent on tea", yuan(shift.teaCents)],
+          ["Cups poured", shift.cups],
+          ["Stayed for the tea", shift.stayedForTea],
+        ] as const)
+      : []),
   ] as const;
   return (
     <li>
@@ -47,7 +54,7 @@ function Line({ story }: Readonly<{ story: GameSnapshot["story"] }>) {
           {name === "Since" && !shifts.some((shift) => shift.paid > 0) && <p>Nobody has paid since.</p>}
           <ul className={styles.lunches}>
             {shifts.map((shift) => (
-              <Lunch key={shift.day} shift={shift} />
+              <Lunch key={shift.day} shift={shift} chosen={name === "Since"} />
             ))}
           </ul>
         </section>

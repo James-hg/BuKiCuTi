@@ -15,6 +15,8 @@ export type DayResult = Readonly<{
   foodCents: number;
   /** Paid for orders today, whenever they arrive. */
   orderedCents: number;
+  /** Paid today for tea for the line. */
+  teaCents: number;
   binnedGrams: number;
 }>;
 
@@ -38,6 +40,7 @@ export function makeResult(guests: Guests, cashbook: Cashbook, kitchen: Kitchen,
     foodCents: costOf(kitchen.used.contents) - day.usedCentsBefore,
     // Turned round without making -0 of nothing.
     orderedCents: 0 - total("order"),
+    teaCents: 0 - total("tea"),
     binnedGrams: kitchen.bin.grams - day.binnedGramsBefore,
   };
 }

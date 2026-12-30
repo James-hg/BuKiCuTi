@@ -24,7 +24,7 @@ const LOST: Readonly<Record<Exclude<Leaving, "paid">, string>> = {
  */
 export function DayResults({ game }: { game: GameSnapshot }) {
   const { shop, result } = game;
-  const { served, lost, soldCents, cafeCents, foodCents, orderedCents, binnedGrams } = result;
+  const { served, lost, soldCents, cafeCents, foodCents, orderedCents, teaCents, binnedGrams } = result;
   if (shop.closesAt === null) {
     return (
       <div className={styles.results}>
@@ -41,6 +41,7 @@ export function DayResults({ game }: { game: GameSnapshot }) {
     ["What that food had cost", yuan(foodCents)],
     ["What is left of it", yuan(soldCents - foodCents)],
     ["Spent on orders", yuan(orderedCents)],
+    ...(teaCents ? [["Spent on tea", yuan(teaCents)] as const] : []),
     ["Thrown away", weight(binnedGrams)],
   ] as const;
   return (
