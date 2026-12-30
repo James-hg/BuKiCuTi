@@ -20,9 +20,11 @@ const steps = (page) => {
   const { reads, shows, carrying, walkTo, pressE, open, close } = player(page);
   return [
     [
-      "Start a new game on the street",
+      "Start a new game, name the shop and be on the street",
       async () => {
-        await page.waitFor("the clock", starts("game", "Day 1 · 7:0"), LOAD_MS);
+        await page.waitFor("the first page", has("sheet", "A shop of your own"), LOAD_MS);
+        await page.press("Open the door");
+        await page.waitFor("the clock", starts("game", "Day 1 · 7:0"));
         await shows("¥40.00");
       },
     ],

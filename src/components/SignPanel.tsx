@@ -14,12 +14,14 @@ import {
 } from "../game/content/service";
 import type { Command } from "../game/core/commands";
 import type { GameSnapshot } from "../game/core/snapshot";
+import type { PageId } from "../game/story/story";
 import { DayResults } from "./DayResults";
 import { yuan, timeOfDay, when } from "./format";
 import { ignoreHeldEnter } from "./keys";
 import type { PanelProps } from "./panels";
 import { Sheet } from "./Sheet";
 import { useKeptFocus } from "./StovePanel.focus";
+import { SignStory } from "./story/SignStory";
 import styles from "./SignPanel.module.css";
 
 /** Why the shop cannot open just now, or null. Asked only before it has opened. */
@@ -134,12 +136,15 @@ function sleepChoices(game: GameSnapshot, quiet: boolean, sleep: (save: boolean)
 /**
  * The sign by the door: opening the shop, closing it early, and the end of the
  * day. `onSleep` passes the night, and with `save` says once it is written down.
+ * `onReadPage` opens a page of the journal.
  */
 export function SignPanel({
   game,
   dispatch,
   onSleep,
-}: PanelProps & Readonly<{ onSleep: (save: boolean) => void }>) {
+  onReadPage,
+}: PanelProps &
+  Readonly<{ onSleep: (save: boolean) => void; onReadPage: (page: PageId) => void }>) {
   const kept = useKeptFocus();
   const reasonId = useId();
   const { shop, now } = game;
@@ -150,6 +155,7 @@ export function SignPanel({
   const why = shop.phase === "morning" ? whyShut(game) : null;
   // The sheet stays, to show what the afternoon paid.
   const cafe = cafeHelp(game, () => dispatch({ type: "helpNextDoor" }));
+  const story = <SignStory game={game} dispatch={dispatch} onReadPage={onReadPage} />;
 
   return (
     <Sheet title="Door sign" closeLabel="Close" onClose={close}>
@@ -177,6 +183,7 @@ export function SignPanel({
             ))}
             {why && <p id={reasonId}>{why}</p>}
             {cafe}
+            {story}
             <p>Or end the day now. With no lunch there is no income today.</p>
             {sleepChoices(game, true, onSleep)}
           </>
@@ -202,6 +209,7 @@ export function SignPanel({
           <>
             <p>The shop is closed for the day.</p>
             <DayResults game={game} />
+            {story}
             {cafe}
             {sleepChoices(game, false, onSleep)}
           </>

@@ -105,8 +105,11 @@ export type GameSnapshot = Readonly<{
   }>;
   /** How today went, so far. */
   result: DayResult;
-  /** `mayChoose`: what to do for those who wait can be chosen now, at the sign. */
-  story: StoryData & Readonly<{ mayChoose: boolean }>;
+  /**
+   * `mayChoose`: what to do for those who wait can be chosen now, at the sign.
+   * `firstLunch`: the day of the lunch that ended chapter 1, or null if none is on record.
+   */
+  story: StoryData & Readonly<{ mayChoose: boolean; firstLunch: number | null }>;
   orders: readonly Order[];
   report: Report;
   stock: Readonly<{

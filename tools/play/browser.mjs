@@ -237,7 +237,9 @@ function eyes() {
    * click it. A name is what is written on it, or what a screen reader hears.
    */
   window.robotAim = (name) => {
-    const sheet = document.querySelector("dialog[open]");
+    // Of cards one over another, the top one holds the focus.
+    const open = [...document.querySelectorAll("dialog[open]")];
+    const sheet = open.find((each) => each.contains(document.activeElement)) ?? open[0];
     const named = (element) => {
       const spoken = element.getAttribute("aria-label");
       const written = [...element.childNodes]

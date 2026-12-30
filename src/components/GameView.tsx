@@ -10,8 +10,9 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { serviceSpots } from "@/game/content/scenes";
-import { refuse } from "@/game/core/commands";
+import { refuse, type Command } from "@/game/core/commands";
 import type { Panel } from "@/game/core/snapshot";
+import type { PageId } from "@/game/story/story";
 import { mountGame } from "@/game/renderer/mount";
 import { browserKeeper, goneOn, type Keeper, type Visit } from "@/save/keeper";
 import { BinPanel } from "./BinPanel";
@@ -30,6 +31,10 @@ import { ShopNews, useShopNews } from "./ShopNews";
 import { idleWords, refusalWords, stoveNote } from "./ShopNews.words";
 import { SignPanel } from "./SignPanel";
 import { dayAndTime, DoorNews, StatusBar } from "./StatusBar";
+import { Journal } from "./story/Journal";
+import { NameShop } from "./story/NameShop";
+import { StoryPage } from "./story/StoryPage";
+import { isUnnamed } from "./story/words";
 import { StovePanel } from "./StovePanel";
 import { Tickets } from "./Tickets";
 import { NO_UI, nextUi } from "./uiState";
@@ -66,6 +71,10 @@ export function GameView() {
   const [saved, setSaved] = useState<NightSave | null>(null);
   /** "Start the next morning" was chosen while the player was busy. */
   const morningDue = useRef(false);
+  /** The journal, the name an older game is asked for, and the page being read. */
+  const [journal, setJournal] = useState(false);
+  const [naming, setNaming] = useState(false);
+  const [reading, setReading] = useState<PageId | null>(null);
   const [{ ui, takeFocus }, update] = useReducer(nextUi, NO_UI);
   const { news, say } = useShopNews(ui);
   const gameRef = useRef<ReturnType<typeof mountGame> | null>(null);
@@ -84,7 +93,11 @@ export function GameView() {
     const game = mountGame(
       host,
       setError,
-      (next) => update({ type: "show", ui: next }),
+      (next) => {
+        // The clock stands still on the first page. Held before its first tick.
+        if (isUnnamed(next)) game.setPaused(true);
+        update({ type: "show", ui: next });
+      },
       setPaused,
       keeper,
       setVisit,
@@ -100,6 +113,9 @@ export function GameView() {
       setVisit(FIRST_VISIT);
       setNight(null);
       setSaved(null);
+      setJournal(false);
+      setNaming(false);
+      setReading(null);
       morningDue.current = false;
     };
   }, [attempt]);
@@ -115,6 +131,28 @@ export function GameView() {
     setVisit(goneOn);
     setSaved(null);
   }, []);
+
+  /**
+   * Says something of the story, also from behind the pause screen: the game
+   * goes on for that one command, with no time for a tick, and is held again.
+   */
+  const tellStory = (command: Command) => {
+    if (paused) gameRef.current?.setPaused(false);
+    const reply = dispatch(command);
+    if (paused) gameRef.current?.setPaused(true);
+    return reply;
+  };
+
+  /** The name on the first page: the door opens and the clock starts. */
+  const openDoor = (shopName: string) => {
+    resume();
+    dispatch({ type: "beginStory", shopName });
+  };
+
+  const closePage = () => {
+    if (reading) tellStory({ type: "readPage", page: reading });
+    setReading(null);
+  };
 
   const nextMorning = () => {
     resume();
@@ -186,13 +224,14 @@ export function GameView() {
     retry();
   };
 
+  const firstPage = ui && visit.problem !== "openElsewhere" && isUnnamed(ui);
   const OpenPanel = ui?.panel && ui.panel !== "sign" ? PANELS[ui.panel] : undefined;
 
   return (
     <main className={styles.root}>
       {/* It opens after any sheet, so it lies on top. First in the page, as Tab
           goes on from where this was: from the end it would leave the page. */}
-      {ui && paused && (
+      {ui && paused && !firstPage && (
         <PauseScreen
           game={ui}
           visit={visit}
@@ -201,6 +240,9 @@ export function GameView() {
           onNextMorning={nextMorning}
           onStartOver={startOver}
           onRetry={retry}
+          onBegin={() => setNaming(true)}
+          onDecline={() => tellStory({ type: "declineStory" })}
+          onJournal={() => setJournal(true)}
         />
       )}
       <div ref={hostRef} className={styles.host} data-testid="game-host" />
@@ -242,10 +284,32 @@ export function GameView() {
           {OpenPanel ? (
             <OpenPanel game={ui} dispatch={dispatch} />
           ) : (
-            <SignPanel game={ui} dispatch={dispatch} onSleep={sleep} />
+            <SignPanel game={ui} dispatch={dispatch} onSleep={sleep} onReadPage={setReading} />
           )}
         </div>
       )}
+      {firstPage && <NameShop game={ui} problem={visit.problem} onName={openDoor} />}
+      {/* In this order, so that each opens on top of the one before. */}
+      {ui && journal && (
+        <Journal
+          game={ui}
+          onOpen={setReading}
+          onBegin={() => setNaming(true)}
+          onClose={() => setJournal(false)}
+        />
+      )}
+      {ui && naming && (
+        <NameShop
+          game={ui}
+          problem={visit.problem}
+          onName={(shopName) => {
+            tellStory({ type: "beginStory", shopName });
+            setNaming(false);
+          }}
+          onBack={() => setNaming(false)}
+        />
+      )}
+      {ui && reading && <StoryPage page={reading} game={ui} onClose={closePage} />}
       {/* The night, over everything until it is light. */}
       {ui && night && (
         <div className={styles.night} onAnimationEnd={dawn}>

@@ -8,7 +8,7 @@ import { draw, food, held, words } from "./StovePanel.fake";
 function sheet(game: Game) {
   const spy = vi.fn(game.dispatch.bind(game));
   const onSleep = vi.fn<(save: boolean) => void>();
-  return { ...draw(() => SignPanel({ game: game.snapshot(), dispatch: spy, onSleep })), spy, onSleep };
+  return { ...draw(() => SignPanel({ game: game.snapshot(), dispatch: spy, onSleep, onReadPage: () => {} })), spy, onSleep };
 }
 
 /** A morning after the practice day, at this time of day. */

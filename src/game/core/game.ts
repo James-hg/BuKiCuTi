@@ -152,7 +152,7 @@ export class Game {
         stuck: this.stuck,
       },
       result: makeResult(guests, cashbook, kitchen, day),
-      story: { ...this.story.data(), mayChoose: this.mayChooseWelcome },
+      story: { ...this.story.data(), mayChoose: this.mayChooseWelcome, firstLunch: this.story.firstLunch },
       orders: orderBook.orders,
       report: makeReport(orderBook, cashbook, kitchen, shopkeeper),
       stock: this.stockView(),

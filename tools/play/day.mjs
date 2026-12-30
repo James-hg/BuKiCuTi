@@ -57,6 +57,10 @@ const AFTER_LUNCH = [
   "Cash now ¥52.50",
 ];
 
+/** The first page of the journal, after the practice lunch. */
+const FIRST_PAGE =
+  "Day 1. My first lunch. 3 people paid, and I took ¥24.00. It is a small room, but it is mine.";
+
 /** Each step of the day, in order. */
 const steps = (page) => {
   const { reads, shows, carrying, walkTo, keyUntil, pressE, open, shut, close } = player(page);
@@ -160,9 +164,15 @@ const steps = (page) => {
 
   return [
     [
-      "Start a new game, walk to the restaurant and go in",
+      "Start a new game, name the shop, walk to it and go in",
       async () => {
-        await page.waitFor("the clock", starts("game", "Day 1 · 7:0"), LOAD_MS);
+        await page.waitFor("the first page", has("sheet", "A shop of your own"), LOAD_MS);
+        // The clock stands still until the door is opened, also over a reload.
+        await page.reload();
+        await page.waitFor("the first page again", has("sheet", "A shop of your own"), LOAD_MS);
+        await shows("Day 1 · 7:00 AM");
+        await page.press("Open the door");
+        await shut();
         await shows("¥40.00");
         await walkTo("door", "Enter");
         await pressE("to be inside", has("game", "Exit"));
@@ -365,7 +375,15 @@ const steps = (page) => {
           "Spent on orders ¥11.50",
           "Thrown away 0 g",
           "The broth is poured away at 7:00 AM.",
+          "A new page in your journal",
         );
+        await page.press("Read the new page");
+        await reads(FIRST_PAGE);
+        await page.press("Keep playing");
+        // Where the focus goes, so that Enter cannot end the day by mistake.
+        await reads("The page is in your journal.");
+        const focused = await page.evaluate("document.activeElement.textContent");
+        if (focused !== "The page is in your journal.") throw new Error(`The focus is on "${focused}".`);
       },
     ],
     [
@@ -377,6 +395,16 @@ const steps = (page) => {
         await page.waitFor("the game to come back paused", has("sheet", "Paused"));
         await page.waitFor("the second morning", starts("sheet", "Day 2 · 7:0"));
         await reads("¥52.50");
+        await page.press("Journal");
+        await reads("Old Lane Hotpot");
+        // How long the lunch ran depends on when the robot closed it.
+        await page.waitFor("the practice lunch in the journal", ({ sheet }) =>
+          sheet.some((line) => /^Day 1 · .+ · 3 came, 3 paid, 0 left · sales ¥24\.00$/.test(line)),
+        );
+        await page.press("My first lunch");
+        await reads(FIRST_PAGE);
+        await page.press("Keep playing");
+        await page.press("Close");
         await page.press("Continue");
         await shut();
         await page.waitFor("the second morning", starts("game", "Day 2 · 7:"));

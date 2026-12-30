@@ -23,6 +23,7 @@ describe("DayResults", () => {
         cafeCents: 0,
         foodCents: 1800,
         orderedCents: 2650,
+        teaCents: 0,
         binnedGrams: 250,
       },
     });
@@ -39,7 +40,11 @@ describe("DayResults", () => {
     ]) {
       expect(html).toContain(line);
     }
-    expect(html).not.toMatch(/profit/i);
+    expect(html).not.toMatch(/profit|tea/i);
+  });
+
+  it("has a line for tea on a day when some was bought", () => {
+    expect(render({ shop: held, result: { ...base.result, teaCents: 200 } })).toContain("Spent on tea ¥2.00");
   });
 
   it("shows no results when no lunch was held", () => {
