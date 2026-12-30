@@ -1,9 +1,10 @@
 import { existsSync } from "node:fs";
-import { Assets, type Sprite } from "pixi.js";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { Assets, Container, type Sprite } from "pixi.js";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import table from "../../../public/art/sprites.json";
-import { artUrl, GOLDEN, lit, loadArt, type ArtName } from "./art";
+import { artUrl, GOLDEN, lit, loadArt, setLight, type ArtName } from "./art";
 import { loadFakeArt } from "./art.fake";
+import { lightAt } from "./light";
 
 const names = Object.keys(table.sprites) as ArtName[];
 const urls = names.flatMap((name) =>
@@ -78,5 +79,47 @@ describe("lit", () => {
     expect(strip.destroyed).toBe(true);
     expect(source.destroyed).toBe(false);
     expect(() => lit("restaurant")).not.toThrow();
+  });
+});
+
+describe("setLight", () => {
+  const night = lightAt(22 * 60);
+  const shown = (art: Container) =>
+    (art.children as Sprite[]).map(({ label, tint, alpha }) => ({ label, tint, alpha }));
+
+  beforeAll(loadFakeArt);
+
+  it("shows every layer under the root in this light, however deep", () => {
+    const root = new Container();
+    const inner = new Container();
+    const [house, strip, shadow] = [lit("restaurant"), lit("restaurant", { x: 48, width: 48 }), lit("shadow")];
+    inner.addChild(strip, shadow);
+    root.addChild(house, inner);
+    setLight(root, night);
+    for (const art of [house, strip]) {
+      expect(shown(art)).toEqual([
+        { label: "base", tint: night.base, alpha: 1 },
+        { label: "sun", tint: night.sun, alpha: night.sunAlpha },
+        { label: "glow", tint: 0xffffff, alpha: night.glow },
+      ]);
+    }
+    expect(shown(shadow)).toEqual([{ label: "shadow", tint: 0xffffff, alpha: night.shadow }]);
+  });
+
+  it("leaves a piece's own fade and tint, and what `lit` did not make", () => {
+    const piece = lit("ferry");
+    piece.alpha = 0.4;
+    const other = new Container({ label: "base", alpha: 0.5 });
+    piece.addChild(other);
+    setLight(piece, night);
+    expect([piece.alpha, piece.tint, other.alpha, other.tint]).toEqual([0.4, 0xffffff, 0.5, 0xffffff]);
+  });
+
+  it("goes back to golden hour exactly", () => {
+    const [fresh, changed] = [lit("pier"), lit("pier")];
+    setLight(changed, night);
+    setLight(changed, lightAt(17 * 60 + 30));
+    expect(shown(changed)).toEqual(shown(fresh));
+    expect(shown(fresh)[0].tint).toBe(GOLDEN.base);
   });
 });

@@ -23,6 +23,7 @@ import {
 import type { RejectCue } from "./cue";
 import type { DoorFrame, DoorGlow } from "./door";
 import type { GuestArt, GuestLook } from "./guest";
+import { lightAt, type Light } from "./light";
 import { bindInput } from "./input";
 import { project } from "./projection";
 import type { TableState } from "./shop";
@@ -164,7 +165,7 @@ export function mountGame(
     // Unmounted while init was pending: an Application is only safe to destroy now.
     if (disposed) return release();
 
-    const { loadArt, addBackdrop } = await import("./art");
+    const { loadArt, addBackdrop, setLight } = await import("./art");
     await loadArt();
     const { game, ...visit } = await opening;
     // Disposed while the sprites loaded: release() has already run.
@@ -189,7 +190,10 @@ export function mountGame(
       });
     };
 
-    addBackdrop(app);
+    const paintSky = addBackdrop(app);
+    /** The light of the minute last shown, out of doors and in the shop. */
+    let lights: Record<SceneId, Light> = { street: lightAt(0), shop: lightAt(0, true) };
+    let litMinute: number | null = null;
     const crateGlow = spotArt.createCrateGlow();
     /** The guests as the last snapshot had them, and a picture for each. */
     let here: GameSnapshot["guests"] = [];
@@ -203,6 +207,7 @@ export function mountGame(
       });
     // The shop changes with the snapshot that tells of it, seen or not.
     const publish = publisher(game, (snapshot) => {
+      showLight(snapshot.now);
       showBoxes();
       showService(snapshot);
       lightSpots();
@@ -279,6 +284,7 @@ export function mountGame(
           art = guestArt.drawGuest(guest.look as GuestLook);
           art.label = guest.id;
           streetArt.addToStreet(views.shop.world, art);
+          setLight(art, lights.shop);
           pictures.set(guest.id, art);
         }
         const { at, seated } = guestStands(guest);
@@ -305,6 +311,16 @@ export function mountGame(
       });
     };
     const current = () => views[game.shopkeeper.scene.id];
+    /** Lights both rooms for this minute, seen or not, and the sky behind them. */
+    const showLight = (now: number) => {
+      if (now === litMinute) return;
+      litMinute = now;
+      lights = { street: lightAt(now), shop: lightAt(now, true) };
+      for (const view of Object.values(views)) setLight(view.world, lights[view.scene.id]);
+      // Easy to find after dark: the shop's lamps are on them out of doors too.
+      setLight(shopkeeper, lights.shop);
+      paintSky(lights.street.sky);
+    };
     /** The site the shopkeeper stands at, with its frame and glow. */
     const spotInReach = () => {
       const { site } = game.shopkeeper;
