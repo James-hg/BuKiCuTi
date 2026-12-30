@@ -15,6 +15,7 @@ That is where it is heading. It is early days: today you can run a one-table lun
 - **Portion trays** at the prep island and **heat a pot** on the stove.
 - **Serve lunch.** Turn the sign by the door, take each guest's order, bring them their pot, get paid and clear the table. Guests who wait too long leave.
 - **End the day** at the sign: see how it went, then sleep until 7 AM.
+- **Watch the light change** with the clock, from sunrise to golden hour to a dark street with lit windows.
 - **Keep an eye on things:** throw away what you don't want, and read the stock and cash report.
 - **Close the page whenever you like.** The game saves itself in your browser and comes back paused at the same moment.
 
@@ -22,7 +23,7 @@ That is where it is heading. It is early days: today you can run a one-table lun
 
 ## Planned
 
-- **Next:** daylight that follows the clock, and learning when to reorder.
+- **Next:** learning when to reorder.
 - **Later:** training a team, and shifts that go wrong and ask you to adapt.
 
 ## Run it

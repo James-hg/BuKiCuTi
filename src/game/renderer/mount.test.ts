@@ -10,12 +10,15 @@ import { guestPlaces } from "../content/scenes";
 import { guestState } from "../service/guests";
 import type { ObjectId, Point } from "../types";
 import { cellCenter } from "../world/grid";
+import { lightAt } from "./light";
 import { crateHasBoxes, guestStands, mountGame, pauseSwitch, publisher, tableState } from "./mount";
 import { project } from "./projection";
 
 // Everything but the drawing to a screen is real: the game, the art's layout, the
 // camera and the input. Only Pixi's Application and the image loading are faked.
 const apps = vi.hoisted(() => [] as FakeApp[]);
+/** Takes the sky the backdrop is painted in. */
+const paintSky = vi.hoisted(() => vi.fn<(sky: readonly string[]) => void>());
 
 vi.mock("pixi.js", async (load) => {
   const pixi = await load<typeof import("pixi.js")>();
@@ -65,7 +68,7 @@ vi.mock("pixi.js", async (load) => {
 vi.mock("./art", async (load) => {
   const art = await load<typeof import("./art")>();
   const { loadFakeArt } = await import("./art.fake");
-  return { ...art, loadArt: async () => loadFakeArt(), addBackdrop: () => {} };
+  return { ...art, loadArt: async () => loadFakeArt(), addBackdrop: () => paintSky };
 });
 
 type FakeApp = {
@@ -101,6 +104,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   apps.length = 0;
+  paintSky.mockClear();
 });
 
 const NEW_VISIT: Visit = { awayMs: null, problem: null };
@@ -843,5 +847,69 @@ describe("the guests in the shop", () => {
     tapAbove(guestPlaces.seat, 50);
     expect(game.siteInReach()).toBe("table");
     game.dispose();
+  });
+});
+
+describe("the light of the day", () => {
+  const gameAt = (hours: number, game = new Game()) => {
+    game.clock.now = hours * 60;
+    return game;
+  };
+  /** The base tints under one child of a room, seen or not. */
+  const tints = (app: FakeApp, room: string, child: string) => {
+    const art = app.stage.getChildByLabel(room)!.getChildByLabel(child, true)!;
+    return [...new Set(art.getChildrenByLabel("base", true).map((base) => base.tint))];
+  };
+  const outside = (hours: number) => [lightAt(hours * 60).base];
+  const inside = (hours: number) => [lightAt(hours * 60, true).base];
+
+  it("is on both rooms and the sky from the first frame of a saved evening, paused", async () => {
+    const { app, pauses } = await mounted(keeperOf({ game: gameAt(20), awayMs: 1000 }));
+    expect(pauses()).toEqual([true]);
+    expect(tints(app, "street", "terrain")).toEqual(outside(20));
+    expect(tints(app, "street", "building-0")).toEqual(outside(20));
+    // Lamp light on the shopkeeper out of doors too, to be found after dark.
+    expect(tints(app, "street", "actor")).toEqual(inside(20));
+    expect(tints(app, "shop", "terrain")).toEqual(inside(20));
+    expect(tints(app, "shop", "fridge")).toEqual(inside(20));
+    expect(paintSky.mock.calls).toEqual([[lightAt(20 * 60).sky]]);
+  });
+
+  it("stays on the shopkeeper through the door", async () => {
+    const { app, enterShop } = await mounted(keeperOf({ game: gameAt(22) }));
+    enterShop();
+    expect(tints(app, "shop", "actor")).toEqual(inside(22));
+  });
+
+  it("is right at once when the clock jumps, and stands still while paused", async () => {
+    const opened = gameAt(12);
+    const { game, app, run } = await mounted(keeperOf({ game: opened }));
+    opened.clock.now = 31 * 60;
+    opened.changes += 1;
+    run(0.02);
+    expect(tints(app, "street", "terrain")).toEqual(outside(7));
+    paintSky.mockClear();
+    game.setPaused(true);
+    run(5);
+    expect(paintSky).not.toHaveBeenCalled();
+    expect(tints(app, "street", "terrain")).toEqual(outside(7));
+  });
+
+  it("falls on a guest who comes later", async () => {
+    const opened = gameInShop();
+    opened.kitchen.stove.servings = 8;
+    opened.shopkeeper.trays = [{ id: "tray-1", potId: "garden", portions: [] }];
+    openAt(opened, "sign");
+    expect(opened.dispatch({ type: "openShop", hours: 2 }).ok).toBe(true);
+    expect(opened.dispatch({ type: "closePanel" }).ok).toBe(true);
+    const { app, run } = await mounted(keeperOf({ game: opened }));
+    const guest = () => app.stage.getChildByLabel("shop")!.getChildByLabel("guest-1-1", true);
+    expect(guest()).toBeNull();
+    for (let i = 0; i < 500 && !guest(); i++) {
+      opened.tick(2);
+      run(0.02);
+    }
+    expect(tints(app, "shop", "guest-1-1")).toEqual([lightAt(opened.clock.minuteOfDay, true).base]);
+    expect(lightAt(opened.clock.minuteOfDay, true).base).not.toBe(lightAt(17 * 60 + 30, true).base);
   });
 });
