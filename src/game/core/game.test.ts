@@ -250,6 +250,7 @@ describe("a new game", () => {
       binnedGrams: 0,
       openingCents: 4000,
       spentCents: 0,
+      teaCents: 0,
       earnedCents: 0,
       cashCents: 4000,
     });

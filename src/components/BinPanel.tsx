@@ -142,7 +142,9 @@ export function BinPanel({ game, dispatch }: PanelProps) {
           ))
         ) : (
           <p className={styles.note}>
-            Your hands are empty. Bring here what you want to throw away.
+            {game.tea.cups
+              ? "Tea is put away at the island."
+              : "Your hands are empty. Bring here what you want to throw away."}
           </p>
         )}
         <p className={styles.note}>{`Thrown away so far: ${weight(report.binnedGrams)}`}</p>

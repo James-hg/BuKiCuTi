@@ -7,6 +7,12 @@ import type { Portion } from "../game/kitchen/food";
 import { mushrooms } from "../game/kitchen/lot.fake";
 import { IslandPanel } from "./IslandPanel";
 import { tray } from "./TrayList.fake";
+import { carrying } from "./CarriedItem";
+import { makePot, teaLunch, until as passUntil } from "./ShopNews.fake";
+import { draw, held, words as seen } from "./StovePanel.fake";
+import { BinPanel } from "./BinPanel";
+import { StorageList } from "./StorageList";
+import { TrayList } from "./TrayList";
 
 // That a press on the same spot makes the next tray needs a real page: that is
 // checked in a browser.
@@ -189,5 +195,98 @@ describe("what lies on the island", () => {
     const html = render(game);
     expect(words(html).filter((line) => line === "Three trays is all you can carry.")).toHaveLength(1);
     expect(html).not.toContain('aria-label="Take a');
+  });
+});
+
+describe("tea at the island", () => {
+  const sheetOf = (game: Game) =>
+    draw(() => IslandPanel({ game: game.snapshot(), dispatch: game.dispatch.bind(game) }));
+  /** The tea card's own parts, which `draw` cannot reach inside it. */
+  const card = (game: Game) => {
+    const html = renderToStaticMarkup(
+      <IslandPanel game={game.snapshot()} dispatch={game.dispatch.bind(game)} />,
+    );
+    return { html, words: seen(html) };
+  };
+  const press = (game: Game, detail = 1) => {
+    const teaPot = sheetOf(game).find(({ props }) => "game" in props && !("storage" in props))!;
+    const Card = teaPot.type as (props: object) => React.ReactNode;
+    const drawn = draw(() => Card(teaPot.props));
+    const name = game.snapshot().tea.cups ? "Put the tea away" : "Make a pot of tea";
+    drawn.press(name, detail);
+  };
+  function atIsland(): Game {
+    const game = teaLunch();
+    openAt(game, "island");
+    return game;
+  }
+
+  it("is offered only in a lunch with tea chosen", () => {
+    expect(card(atIsland()).words).toContain("Tea for the line ¥1.00 4 cups. Each buys a guest 10 more min. Make tea");
+    expect(card(open()).html).not.toContain("tea");
+    const other = atIsland();
+    other.story.choose("asItIs");
+    expect(card(other).html).not.toContain("tea");
+  });
+
+  it("makes a pot, and then puts it away, but not on a double click", () => {
+    const game = atIsland();
+    press(game);
+    expect(game.snapshot().tea.cups).toBe(4);
+    expect(card(game).html).toContain('aria-label="Put the tea away" aria-disabled="true"');
+    finish(game);
+    expect(card(game).words).toContain("Put away No money back for what is left.");
+    expect(card(game).words).toContain("Carrying tea · 4 cups");
+    press(game, 2);
+    expect(game.snapshot().tea.cups).toBe(4);
+    press(game);
+    expect(game.snapshot().tea.cups).toBe(0);
+  });
+
+  it("says why no pot can be made", () => {
+    const full = atIsland();
+    full.shopkeeper.trays = [tray("t-1", "garden")];
+    expect(card(full).words).toContain("Make tea Put down what you carry.");
+    expect(held(card(full).html, "Make tea")).toBe(true);
+    const poor = atIsland();
+    poor.cashbook.record({ id: "spent", at: poor.clock.now, reason: "order", cents: -3950 });
+    expect(card(poor).words).toContain("Make tea You need ¥1.00.");
+  });
+
+  it("takes the Take buttons away from every list while it is in hand", () => {
+    const game = teaLunch();
+    game.kitchen.island.add(mushrooms(500));
+    game.kitchen.island.addTray(tray("t-2", "garden"));
+    makePot(game);
+    openAt(game, "island");
+    const snapshot = game.snapshot();
+    const lists = renderToStaticMarkup(
+      <StorageList game={snapshot} dispatch={game.dispatch.bind(game)} storage={snapshot.island}>
+        <TrayList
+          game={snapshot}
+          dispatch={game.dispatch.bind(game)}
+          storage={snapshot.island}
+          memory={{ picking: null, setPicking() {}, putAway: "", setPutAway() {} }}
+        />
+      </StorageList>,
+    );
+    expect(lists).not.toContain(">Take");
+    expect(card(game).words).toContain("Pour the tea, or put it away at the island, before taking anything.");
+  });
+
+  it("is not thrown in the bin, which says where it goes", () => {
+    const game = teaLunch();
+    makePot(game);
+    openAt(game, "bin");
+    const html = renderToStaticMarkup(<BinPanel game={game.snapshot()} dispatch={game.dispatch.bind(game)} />);
+    expect(seen(html)).toContain("Tea is put away at the island.");
+    expect(html).not.toContain("Your hands are empty");
+  });
+
+  it("is named in the hand, one cup or more", () => {
+    const game = teaLunch();
+    passUntil(game, () => true);
+    game.shopkeeper.tea = 1;
+    expect(carrying(game.snapshot())).toBe("Carrying tea · 1 cup");
   });
 });

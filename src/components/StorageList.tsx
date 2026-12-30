@@ -106,9 +106,9 @@ export function StorageList({
     /** A better place for focus once food is put here than the lot's Take button. */
     afterPut?: () => HTMLElement | null;
   }>) {
-  const { hands, trays, dish } = game;
-  /** Trays or a hot pot fill the hands: no lot can be taken. The sheet says so. */
-  const full = trays.length > 0 || dish !== null;
+  const { hands, trays, dish, tea } = game;
+  /** Trays, a hot pot or tea fill the hands: no lot can be taken. The sheet says so. */
+  const full = trays.length > 0 || dish !== null || tea.cups > 0;
   /** At work, as at the island, the game refuses every move. */
   const busy = game.work !== null;
   const own = useListMemory();

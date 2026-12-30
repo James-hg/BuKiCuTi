@@ -88,6 +88,7 @@ export function StockReport({ game }: { game: GameSnapshot }) {
         rows={[
           ["Started with", yuan(report.openingCents)],
           ["Spent on orders", yuan(report.spentCents)],
+          ...(report.teaCents ? [["Spent on tea", yuan(report.teaCents)] as const] : []),
           ["Earned", yuan(report.earnedCents)],
           ["Cash now", yuan(report.cashCents)],
         ]}

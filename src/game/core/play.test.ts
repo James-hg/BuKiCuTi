@@ -162,7 +162,9 @@ function check(game: Game): void {
   const sales = game.cashbook.entries.filter(({ reason }) => reason === "sale").length;
   const holds = {
     everyGram: foodBalance(report) === 0,
-    everyCent: report.openingCents - report.spentCents + report.earnedCents === cashCents && cashCents >= 0,
+    everyCent:
+      report.openingCents - report.spentCents - report.teaCents + report.earnedCents === cashCents &&
+      cashCents >= 0,
     everyDish: dishes.clean + dishes.dirty + inUse === DISH_SETS,
     shelves: fridge.shelves.every(({ grams, limitGrams }) => grams <= limitGrams!),
     hands: [hands, trays[0], dish].filter(Boolean).length <= 1 && trays.length <= 3,
@@ -176,6 +178,9 @@ function check(game: Game): void {
 
 /** Something about the story, right or wrong for the moment. */
 function tell(game: Game, { chance, pick }: Luck): Command {
+  if (game.story.welcome === "tea" && game.day.inService && chance() < 0.7) {
+    return pick<Command>([{ type: "makeTea" }, { type: "pourTea" }, { type: "putTeaAway" }, { type: "interact" }]);
+  }
   if (game.story.joined === null && chance() < 0.5) return { type: "beginStory", shopName: pick(["", "Two Pots", "x".repeat(25)]) };
   if (game.story.pages.length && chance() < 0.5) return { type: "readPage", page: game.story.pages[0] };
   if (game.panel === "sign" && chance() < 0.8) return { type: "chooseWelcome", welcome: pick(welcomes) };
@@ -184,11 +189,28 @@ function tell(game: Game, { chance, pick }: Luck): Command {
     { type: "declineStory" },
     { type: "chooseWelcome", welcome: pick(welcomes) },
     { type: "readPage", page: pick(["founding", "waiting"] as const) },
+    { type: "makeTea" }, { type: "pourTea" }, { type: "putTeaAway" },
   ]);
 }
 
+/** Makes a pot, and pours it for the first who come. */
+function teaRound(game: Game) {
+  openAt(game, "island");
+  const made = game.dispatch({ type: "makeTea" });
+  seen.add(`makeTea ${made.ok ? "ok" : made.reason}`);
+  while (game.work) game.tick(5);
+  game.dispatch({ type: "closePanel" });
+  while (game.day.phase === "open" && !game.guests.line(game.clock.now).length) game.tick(2);
+  game.dispatch({ type: "approach", id: "guests" });
+  for (let i = 0; i < 400 && game.shopkeeper.site?.id !== "guests"; i++) game.tick(1 / 60);
+  seen.add(`${game.snapshot().prompt?.label} ${game.dispatch({ type: "interact" }).ok ? "ok" : "refused"}`);
+  game.dispatch({ type: "closePanel" });
+  openAt(game, "island");
+  seen.add(`putTeaAway ${game.dispatch({ type: "putTeaAway" }).ok ? "ok" : "refused"}`);
+}
+
 /**
- * A lunch at which nobody is looked after. Random moves hold too few of them to
+ * A lunch at which tea is all anybody gets. Random moves hold too few of them to
  * take the story far. The broth is a gift: it is not counted in grams.
  */
 function quietLunch(game: Game) {
@@ -198,6 +220,8 @@ function quietLunch(game: Game) {
   game.kitchen.stove.load({ ...game.kitchen.stove.save(), servings: 8 });
   openAt(game, "sign");
   expect(game.dispatch({ type: "openShop", hours: 2 })).toEqual({ ok: true });
+  // Choosing it needs no luck beyond getting this far.
+  if (game.story.welcome === "tea" && game.shopkeeper.emptyHanded && game.cashbook.canAfford(100)) teaRound(game);
   while (game.day.inService) game.tick(5);
 }
 
@@ -273,5 +297,7 @@ it("came across every result worth meeting", () => {
     "beginStory ok", "beginStory notNow", "beginStory badAmount", "declineStory ok", "declineStory notNow",
     "chooseWelcome ok", "chooseWelcome notNow", "readPage ok", "readPage notFound",
     "chapter 1", "chapter 2", "chapter 3", "welcome tea", "welcome smallMenu",
+    "makeTea ok", "makeTea notNow", "pourTea notNow", "pourTea handsEmpty",
+    "putTeaAway ok", "putTeaAway notNow", "Pour tea ok",
   ]) expect([...seen]).toContain(wanted);
 });

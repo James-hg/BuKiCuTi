@@ -47,11 +47,13 @@ export type GuestView = Readonly<{
   ticket: PotId | null;
   /** When they give up, or null. */
   patienceEnds: number | null;
+  /** They have had a cup of tea. */
+  cup?: true;
 }>;
 
 /** What the player is busy with. Everything else waits until then. */
 export type Work = Readonly<{
-  what: "study" | "studyStock" | "practise" | "cookBroth" | "makeTray" | "wash";
+  what: "study" | "studyStock" | "practise" | "cookBroth" | "makeTray" | "makeTea" | "wash";
   from: number;
   until: number;
 }>;
@@ -74,6 +76,8 @@ export type GameSnapshot = Readonly<{
   trays: readonly Tray[];
   /** The hot pot in hand. */
   dish: Dish | null;
+  /** `cups` in the player's hands. `mayMake`: a pot can be made at the island now. */
+  tea: Readonly<{ cups: number; mayMake: boolean }>;
   fridge: Readonly<{
     name: string;
     actualC: number;
