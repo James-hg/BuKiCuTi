@@ -17,13 +17,14 @@ That is where it is heading. It is early days: today you can run a one-table lun
 - **End the day** at the sign: see how it went, then sleep until 7 AM.
 - **Watch the light change** with the clock, from sunrise to golden hour to a dark street with lit windows.
 - **Keep an eye on things:** throw away what you don't want, and read the stock and cash report.
+- **Know when to reorder.** From the second day, learn it from the handbook or the supplier, then set a level for each food and be told when it runs low.
 - **Close the page whenever you like.** The game saves itself in your browser and comes back paused at the same moment.
 
 ![The open fridge, with mushrooms and napa cabbage on its shelves, both still fresh](.github/images/fridge.jpg)
 
 ## Planned
 
-- **Next:** learning when to reorder.
+- **Next:** a playtest of the first days, and tuning what it shows.
 - **Later:** training a team, and shifts that go wrong and ask you to adapt.
 
 ## Run it
