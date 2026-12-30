@@ -2,7 +2,7 @@
 
 A browser game about growing a family hotpot restaurant in a coastal city. Run the kitchen yourself, learn from Grandpa's journal, train a team and adapt when a shift goes wrong.
 
-That is where it is heading. It is early days: today you can buy, store and cook, but nobody comes to eat yet.
+That is where it is heading. It is early days: today you can run a one-table lunch by yourself, day after day.
 
 ![The family restaurant on the waterfront early on day 1, with the shopkeeper on the pavement outside](.github/images/street.jpg)
 
@@ -13,6 +13,8 @@ That is where it is heading. It is early days: today you can buy, store and cook
 - **Collect the delivery** by the door and put it in the fridge. Food ages, and much faster out of the cold.
 - **Learn Grandpa's broth** from his handbook or by calling the market cook, practise it, then cook a batch.
 - **Portion trays** at the prep island and **heat a pot** on the stove.
+- **Serve lunch.** Turn the sign by the door, take each guest's order, bring them their pot, get paid and clear the table. Guests who wait too long leave.
+- **End the day** at the sign: see how it went, then sleep until 7 AM.
 - **Keep an eye on things:** throw away what you don't want, and read the stock and cash report.
 - **Close the page whenever you like.** The game saves itself in your browser and comes back paused at the same moment.
 
@@ -20,7 +22,7 @@ That is where it is heading. It is early days: today you can buy, store and cook
 
 ## Planned
 
-- **Serving guests** (being built now): take their orders, bring them their pot and get paid.
+- **Next:** daylight that follows the clock, and learning when to reorder.
 - **Later:** training a team, and shifts that go wrong and ask you to adapt.
 
 ## Run it

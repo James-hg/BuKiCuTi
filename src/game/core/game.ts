@@ -606,12 +606,15 @@ export class Game {
   }
 
   private get stuck(): boolean {
-    const { kitchen, shopkeeper, orderBook, cashbook } = this;
+    const { kitchen, shopkeeper, orderBook, cashbook, day } = this;
+    const { servings, brothReadyAt } = kitchen.stove;
     return isStuck(
       [...kitchen.stores.flatMap(({ contents }) => contents), ...(shopkeeper.hands ? [shopkeeper.hands] : [])],
       [...kitchen.stores.flatMap(({ trays }) => trays), ...shopkeeper.trays],
       orderBook.orders,
       cashbook.balanceCents,
+      // Once the day is over, the night pours it away.
+      day.phase === "morning" && (servings > 0 || brothReadyAt !== null),
     );
   }
 

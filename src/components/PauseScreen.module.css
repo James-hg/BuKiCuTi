@@ -44,6 +44,7 @@
 }
 
 .main,
+.lesser,
 .erase,
 .startOver {
   flex: none;
@@ -62,6 +63,17 @@
   border-radius: 6px;
   background: var(--pine);
   color: var(--paper);
+}
+
+.lesser {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  border: 2px solid var(--pine);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--pine);
 }
 
 .erase {
@@ -85,6 +97,7 @@
 }
 
 .main:focus-visible,
+.lesser:focus-visible,
 .erase:focus-visible,
 .startOver:focus-visible {
   outline: 3px solid var(--terracotta);

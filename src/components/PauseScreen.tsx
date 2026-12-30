@@ -7,6 +7,7 @@ import { dollars } from "./format";
 import { ignoreHeldEnter } from "./keys";
 import styles from "./PauseScreen.module.css";
 import { isFreshPress } from "./Prompt";
+import { isLongAway, Return } from "./Return";
 import { dayAndTime } from "./StatusBar";
 
 /** A fresh press of P or of Escape, either of which continues. */
@@ -20,6 +21,15 @@ const TROUBLE: Readonly<Record<NonNullable<SaveProblem>, string>> = {
   openElsewhere: "This game is open in another tab. Close that tab, then try again.",
 };
 
+/** What became of the save asked for by "Sleep & save". */
+export type NightSave = "saving" | "saved" | "failed";
+
+const NIGHT_SAVE: Readonly<Record<NightSave, string>> = {
+  saving: "Saving…",
+  saved: "Saved. You can close this window.",
+  failed: "The night could not be saved. Keep this window open.",
+};
+
 /**
  * Covers the game, and any open sheet, until the player continues. It is a
  * modal dialog of its own, so what lies below keeps its state and hears no key.
@@ -29,14 +39,20 @@ const TROUBLE: Readonly<Record<NonNullable<SaveProblem>, string>> = {
 export function PauseScreen({
   game,
   visit,
+  saved = null,
   onContinue,
+  onNextMorning,
   onStartOver,
   onRetry,
 }: Readonly<{
   game: GameSnapshot;
   /** How the player comes back, and what is wrong with the save. */
   visit: Visit;
+  /** Set after "Sleep & save", until the player continues. */
+  saved?: NightSave | null;
   onContinue: () => void;
+  /** For a player back after two weeks: passes a night and continues. */
+  onNextMorning: () => void;
   /** Forgets the save and begins a new game. */
   onStartOver: () => void;
   /** Opens the save again, as when another tab had it. */
@@ -52,6 +68,8 @@ export function PauseScreen({
   /** Whether "Start over" was pressed, and is now asked about once more. */
   const [asking, setAsking] = useState(false);
   const elsewhere = visit.problem === "openElsewhere";
+  /** Back after weeks away, with a fresh morning on offer. */
+  const longAway = !elsewhere && isLongAway(visit.awayMs);
   /** What P and Escape do: keep the game, and in another tab nothing at all. */
   const goBack = elsewhere ? null : asking ? () => setAsking(false) : onContinue;
 
@@ -67,7 +85,7 @@ export function PauseScreen({
   }, []);
 
   // After the effect above, which has opened the dialog by then.
-  useEffect(() => mainRef.current!.focus(), [asking, elsewhere]);
+  useEffect(() => mainRef.current!.focus(), [asking, elsewhere, longAway]);
 
   return (
     <dialog
@@ -105,14 +123,20 @@ export function PauseScreen({
       }}
     >
       <h2 id={headingId} className={styles.title}>
-        {elsewhere ? "Open elsewhere" : asking ? "Start over?" : "Paused"}
+        {elsewhere ? "Open elsewhere" : asking ? "Start over?" : longAway ? "Welcome back" : "Paused"}
       </h2>
       <div id={factsId} className={styles.facts}>
         {asking ? (
           <p>This game will be gone for good, and a new one begins.</p>
         ) : (
           <>
-            {visit.problem && (
+            {saved && (
+              <p className={styles.trouble} role="status">
+                {NIGHT_SAVE[saved]}
+              </p>
+            )}
+            {/* A failed night save has said it already. */}
+            {visit.problem && !(saved === "failed" && visit.problem === "unavailable") && (
               // It can turn up while the card is shown, when a save fails.
               <p className={styles.trouble} role={visit.problem === "unavailable" ? "alert" : undefined}>
                 {TROUBLE[visit.problem]}
@@ -123,6 +147,7 @@ export function PauseScreen({
               <>
                 <p>{dayAndTime(game)}</p>
                 <p>{dollars(game.cashCents)}</p>
+                {longAway && <Return game={game} />}
               </>
             )}
           </>
@@ -165,16 +190,28 @@ export function PauseScreen({
         </>
       ) : (
         <>
+          {longAway && (
+            <button
+              key="morning"
+              ref={mainRef}
+              type="button"
+              className={styles.main}
+              onClick={onNextMorning}
+              onKeyDown={ignoreHeldEnter}
+            >
+              Start the next morning
+            </button>
+          )}
           <button
             key="continue"
-            ref={mainRef}
+            ref={longAway ? undefined : mainRef}
             type="button"
-            className={styles.main}
+            className={longAway ? styles.lesser : styles.main}
             aria-keyshortcuts="P Escape"
             onClick={onContinue}
             onKeyDown={ignoreHeldEnter}
           >
-            <span>Continue</span>
+            <span>{longAway ? "Continue where I was" : "Continue"}</span>
             <kbd className={styles.key} aria-hidden="true">
               P
             </kbd>
