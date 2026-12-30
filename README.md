@@ -15,7 +15,7 @@ That is where it is heading. It is early days: today you can run a one-table lun
 - **Learn the Sichuan broth** from the old cookbook or by calling Auntie Luo, your neighbour, practise it, then cook a batch.
 - **Portion trays** at the prep island and **heat a pot** on the stove.
 - **Serve lunch.** Turn the sign by the door, take each guest's order, bring them their pot, get paid and clear the table. Guests who wait too long leave.
-- **Decide about the line.** Once word gets round and a line forms at the door, your neighbour asks at the sign what you will do for those who wait.
+- **Decide about the line.** Once word gets round and a line forms at the door, your neighbour asks at the sign what you will do for those who wait. Choose tea, and you make a pot at the island and pour it at the door.
 - **Keep a journal.** Open it from the pause screen: each lunch is one line in it, and pages are added as your shop goes on.
 - **End the day** at the sign: see how it went, then sleep until 7 AM.
 - **Watch the light change** with the clock, from sunrise to golden hour to a dark street with lit windows.
