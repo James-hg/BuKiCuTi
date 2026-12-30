@@ -2,7 +2,7 @@
   "name": "buki",
   "version": "0.1.0",
   "private": true,
-  "description": "A browser game about growing a family hotpot restaurant in a coastal city.",
+  "description": "A browser game about a hotpot shop of your own in Jianyang, 1994.",
   "license": "MIT",
   "scripts": {
     "dev": "next dev",
