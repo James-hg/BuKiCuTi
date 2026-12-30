@@ -106,7 +106,7 @@ export function TrayList({
 
   const inHand = trayGroups(game.trays);
   const here = trayGroups(storage.trays);
-  const free = !game.hands && !game.dish && game.trays.length < TRAYS_AT_ONCE;
+  const free = !game.hands && !game.dish && !game.tea.cups && game.trays.length < TRAYS_AT_ONCE;
   const busy = game.work !== null;
   const remember = (group: TrayGroup) => (event: { currentTarget: HTMLElement }) => {
     used.current = { button: event.currentTarget, trayId: group.trays[0].id };

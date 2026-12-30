@@ -21,3 +21,7 @@ it.each([
   expect(html).toContain("<p>Cooking a practice batch…</p>");
   expect(html).toContain(`scale:${scale}`);
 });
+
+it("says when tea is being made", () => {
+  expect(render({ what: "makeTea", from: 500, until: 502 }, 500)).toContain("<p>Making tea…</p>");
+});

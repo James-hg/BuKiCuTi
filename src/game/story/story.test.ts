@@ -194,7 +194,7 @@ describe("a lunch is recorded", () => {
     open(game);
     serveUntilClosed(game, 1);
     expect(story(game).shifts).toEqual([
-      { day: 1, minutes: 120, welcome: "asItIs", came: 3, paid: 1, lost: { notAsked: 2 }, longestWait: 0, soldCents: 700 },
+      { day: 1, minutes: 120, welcome: "asItIs", came: 3, paid: 1, lost: { notAsked: 2 }, longestWait: 0, soldCents: 700, teaCents: 0, cups: 0, stayedForTea: 0 },
     ]);
   });
 

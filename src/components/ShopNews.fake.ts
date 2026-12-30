@@ -31,6 +31,34 @@ export function opened(): Game {
   return game;
 }
 
+/** A game of chapter 2 in which tea has been chosen for those who wait. */
+export function chooseTea(game: Game): Game {
+  game.story.load({
+    joined: true, shopName: "Two Pots", chapter: 2, lineSince: 1, welcome: "tea",
+    shifts: [], pages: ["founding"], read: [], secondSince: 1, openedAt: null, shutAt: null,
+  });
+  game.day.practice = false;
+  return game;
+}
+
+/** A full lunch with tea chosen, just opened: the first guest comes after 5 minutes. */
+export function teaLunch(): Game {
+  const game = chooseTea(withBroth());
+  until(game, () => game.day.mayOpen(game.clock.minuteOfDay));
+  openAt(game, "sign");
+  must(game, { type: "openShop", hours: 4 });
+  must(game, { type: "closePanel" });
+  return game;
+}
+
+/** Makes a pot of tea at the island and waits for it, leaving the sheet shut. */
+export function makePot(game: Game): void {
+  openAt(game, "island");
+  must(game, { type: "makeTea" });
+  until(game, () => game.work === null);
+  must(game, { type: "closePanel" });
+}
+
 /** Lets game minutes pass until `test` holds. */
 export function until(game: Game, test: () => boolean): void {
   for (let i = 0; i < 500 && !test(); i++) game.tick(game.day.secondsPerMinute);
@@ -53,7 +81,7 @@ export function takeOrder(game: Game, potId: PotId): void {
 }
 
 /** Walks to a spot without pressing anything there. */
-export function walk(game: Game, id: "stove" | "table" | "sink"): void {
+export function walk(game: Game, id: "stove" | "table" | "sink" | "guests"): void {
   if (game.panel) must(game, { type: "closePanel" });
   must(game, { type: "approach", id });
   for (let i = 0; i < 2000 && game.shopkeeper.site?.id !== id; i++) game.tick(1 / 60);

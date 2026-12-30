@@ -92,13 +92,20 @@ export class Story {
   }
 
   /** Today's lunch is over and `guests` have all gone. */
-  lunchEnded(day: number, guests: readonly Guest[], now: number, closesAt: number, practice: boolean): void {
+  lunchEnded(
+    day: number,
+    guests: readonly Guest[],
+    now: number,
+    closesAt: number,
+    practice: boolean,
+    teaCents = 0,
+  ): void {
     if (!this.joined || this.shifts.some((shift) => shift.day === day)) return;
     const shut = this.shutAt ?? Math.min(now, closesAt);
     // A save from before the story does not say when it opened. The first guest tells.
     const after = practice ? practiceGuests[0].after : FIRST_GUEST_AFTER;
     const opened = this.openedAt ?? (guests.length ? guests[0].arrivesAt - after : shut);
-    const shift = makeShift(day, Math.max(0, shut - opened), this.welcome, guests);
+    const shift = makeShift(day, Math.max(0, shut - opened), this.welcome, guests, teaCents);
     this.shifts = [...this.shifts, shift];
 
     if (this.chapter === 1) {
@@ -136,7 +143,11 @@ export class Story {
   }
 
   /** Throws on damaged data, which makes the whole save unreadable. */
-  load(data: StorySave): void {
+  load(saved: StorySave): void {
+    // Lunches from before the tea had none of it.
+    const data = Array.isArray(saved.shifts)
+      ? { ...saved, shifts: saved.shifts.map((shift) => ({ ...NO_TEA, ...shift })) }
+      : saved;
     if (!isSound(data)) throw new Error("Damaged story");
     const { joined, shopName, chapter, lineSince, welcome, shifts, pages, read } = data;
     Object.assign(this, { joined, shopName, chapter, lineSince, welcome, shifts, pages, read });
@@ -164,13 +175,17 @@ export class Story {
   }
 }
 
+const NO_TEA = { teaCents: 0, cups: 0, stayedForTea: 0 };
 const isCount = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0;
 const orNull = (value: unknown) => value === null || isCount(value);
 
 function isShift(shift: Shift): boolean {
   const { day, minutes, welcome, came, paid, lost, longestWait, soldCents } = shift;
+  const { teaCents, cups, stayedForTea } = shift;
   return (
-    [day, minutes, came, paid, soldCents].every(isCount) &&
+    [day, minutes, came, paid, soldCents, teaCents, cups, stayedForTea].every(isCount) &&
+    cups <= came &&
+    stayedForTea <= cups &&
     welcomes.includes(welcome) &&
     paid <= came &&
     orNull(longestWait) &&

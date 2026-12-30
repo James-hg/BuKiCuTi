@@ -6,7 +6,7 @@ import { openAt } from "../game/core/game.fake";
 import type { GameSnapshot } from "../game/core/snapshot";
 import { ShopNews, shopNews } from "./ShopNews";
 import { idleWords, refusalWords, REFUSALS, stoveNote } from "./ShopNews.words";
-import { minutes, must, opened, takeOrder, tray, untilGuest, walk, withBroth } from "./ShopNews.fake";
+import { minutes, must, opened, takeOrder, teaLunch, tray, until, untilGuest, walk, withBroth } from "./ShopNews.fake";
 
 /** The news of what `change` does, seen as the screen sees it. */
 function newsOf(game: Game, change: () => void): string | null {
@@ -211,5 +211,23 @@ describe("words for no", () => {
     expect(at("sink", { dishes: { clean: 6, dirty: 2 } })).toBe("Put down what you carry to wash up.");
     expect(at("guests")).toBe("Nobody is waiting to be asked.");
     expect([at(null), at("fridge")]).toEqual([null, null]);
+  });
+});
+
+describe("tea", () => {
+  it("is news when it is poured", () => {
+    for (const [count, said] of [[1, "Poured 1 cup of tea."], [2, "Poured 2 cups of tea."]] as const) {
+      const game = teaLunch();
+      until(game, () => game.guests.line(game.clock.now).length === 2);
+      expect(newsOf(game, () => game.guests.pourTea(count, game.clock.now))).toBe(said);
+      expect(newsOf(game, () => minutes(game, 1))).toBeNull();
+    }
+  });
+
+  it("is in the way of clearing the table", () => {
+    const game = withBroth();
+    game.guests.tableDirty = true;
+    game.shopkeeper.tea = 2;
+    expect(idleWords(game.snapshot(), "table")).toBe("Put down what you carry to clear the table.");
   });
 });

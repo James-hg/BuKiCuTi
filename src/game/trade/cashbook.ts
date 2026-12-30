@@ -2,7 +2,7 @@
 export type CashEntry = Readonly<{
   id: string;
   at: number;
-  reason: "opening" | "order" | "sale" | "cafe";
+  reason: "opening" | "order" | "sale" | "cafe" | "tea";
   cents: number;
 }>;
 

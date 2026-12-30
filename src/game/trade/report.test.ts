@@ -9,7 +9,7 @@ it("is all zero before the first order, with no minus sign", () => {
   expect(report.earnedCents).toBe(0);
   expect(report).toEqual({
     receivedGrams: 0, storedGrams: 0, carriedGrams: 0, heatingGrams: 0, usedGrams: 0, binnedGrams: 0,
-    openingCents: 4000, spentCents: 0, earnedCents: 0, cashCents: 4000,
+    openingCents: 4000, spentCents: 0, teaCents: 0, earnedCents: 0, cashCents: 4000,
   });
 });
 

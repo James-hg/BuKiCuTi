@@ -56,6 +56,7 @@ export function GuestSheet({
           <>
             <p className={styles.words}>{`\u201c${guest.words}\u201d`}</p>
             <p>{`They wait ${guest.patienceEnds! - game.now} more min to be asked.`}</p>
+            {guest.cup && <p>They have a cup of tea.</p>}
             <ul className={styles.pots} aria-label="Write down a pot">
               {potIds.map((potId) => {
                 const { name, priceCents } = menu[potId];

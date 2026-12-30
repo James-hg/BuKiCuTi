@@ -16,7 +16,7 @@ import {
   TRAYS_AT_ONCE,
   WASH_TIME,
 } from "../content/service";
-import { SHOP_NAME_LENGTH } from "../content/story";
+import { SHOP_NAME_LENGTH, TEA } from "../content/story";
 import { suppliers } from "../content/suppliers";
 import { COLDEST_C, Fridge, WARMEST_C } from "../kitchen/fridge";
 import { Kitchen } from "../kitchen/kitchen";
@@ -126,6 +126,7 @@ export class Game {
       hands: shopkeeper.hands,
       trays: shopkeeper.trays,
       dish: shopkeeper.dish,
+      tea: { cups: shopkeeper.tea, mayMake: this.teaRefusal() === null },
       fridge: { name, actualC, targetC, doorOpen, shelves: shelves.map(viewOf) },
       crate: viewOf(kitchen.crate),
       island: viewOf(kitchen.island),
@@ -230,6 +231,12 @@ export class Game {
         return this.cookBroth();
       case "makeTray":
         return this.makeTray(command.potId);
+      case "makeTea":
+        return this.makeTea();
+      case "putTeaAway":
+        return this.putTeaAway();
+      case "pourTea":
+        return this.pourTea();
       case "heat":
         return this.heat();
       case "lift":
@@ -356,7 +363,8 @@ export class Game {
     const storage = from === "bin" ? undefined : this.inReach(from);
     const tray = storage?.trays.find(({ id }) => id === trayId);
     if (!storage || !tray) return refuse("notFound");
-    if (shopkeeper.hands || shopkeeper.dish || shopkeeper.trays.length >= TRAYS_AT_ONCE) {
+    const { hands, dish, tea, trays } = shopkeeper;
+    if (hands || dish || tea || trays.length >= TRAYS_AT_ONCE) {
       return refuse("handsFull");
     }
     storage.removeTray(tray);
@@ -492,6 +500,43 @@ export class Game {
     return this.workOn("makeTray", TRAY_TIME);
   }
 
+  // Tea
+
+  /** Why no pot of tea can be made now, or null. Where they stand aside. */
+  private teaRefusal(): "notNow" | "handsFull" | "tooExpensive" | null {
+    if (!this.day.inService || this.story.welcome !== "tea") return "notNow";
+    if (!this.shopkeeper.emptyHanded) return "handsFull";
+    return this.cashbook.canAfford(TEA.costCents) ? null : "tooExpensive";
+  }
+
+  private makeTea(): Reply {
+    const why = this.panel === "island" ? this.teaRefusal() : "notNow";
+    if (why) return refuse(why);
+    const { now } = this.clock;
+    // Making one takes minutes, so no two are made in the same one.
+    this.cashbook.record({ id: `tea-${now}`, at: now, reason: "tea", cents: -TEA.costCents });
+    this.shopkeeper.tea = TEA.cups;
+    return this.workOn("makeTea", TEA.minutes);
+  }
+
+  /** What is left is poured down the sink. No money comes back. */
+  private putTeaAway(): Reply {
+    if (this.panel !== "island") return refuse("notNow");
+    if (!this.shopkeeper.tea) return refuse("handsEmpty");
+    this.shopkeeper.tea = 0;
+    return done;
+  }
+
+  private pourTea(): Reply {
+    if (!this.standsAt("guests")) return refuse("notNow");
+    const { shopkeeper, guests, clock } = this;
+    if (!shopkeeper.tea) return refuse("handsEmpty");
+    const poured = guests.pourTea(shopkeeper.tea, clock.now);
+    if (!poured) return refuse("notFound");
+    shopkeeper.tea -= poured;
+    return done;
+  }
+
   private heat(): Reply {
     if (!this.standsAt("stove")) return refuse("notNow");
     const { shopkeeper, kitchen, clock } = this;
@@ -562,6 +607,7 @@ export class Game {
         words: menu[guest.wants].words,
         ticket: guest.ticket,
         patienceEnds: patienceEnds(guest),
+        ...(guest.teaAt === undefined ? {} : { cup: true as const }),
       };
     });
   }
@@ -654,8 +700,13 @@ export class Game {
 
   /** The one way a lunch ends, while its guests are still on the list. */
   private endLunch(): void {
-    const { story, guests, clock, day } = this;
-    story.lunchEnded(this.shopDay, guests.list, clock.now, day.closesAt!, day.practice);
+    const { story, guests, clock, day, cashbook, shopkeeper } = this;
+    const teaCents = cashbook.entries.reduce(
+      (sum, { at, reason, cents }) => (reason === "tea" && at >= day.startedAt ? sum - cents : sum),
+      0,
+    );
+    story.lunchEnded(this.shopDay, guests.list, clock.now, day.closesAt!, day.practice, teaCents);
+    shopkeeper.tea = 0;
     day.phase = "closed";
   }
 

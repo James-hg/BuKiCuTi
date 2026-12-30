@@ -60,7 +60,7 @@ export function stoveNote({ trays, stove, dishes }: GameSnapshot): string | null
  * is nothing to say.
  */
 export function idleWords(game: GameSnapshot, site: ObjectId | null): string | null {
-  const { hands, trays, dish, tableDirty, guests, dishes } = game;
+  const { hands, trays, dish, tea, tableDirty, guests, dishes } = game;
   if (site === "guests") return "Nobody is waiting to be asked.";
   if (site === "sink") {
     return dishes.dirty ? "Put down what you carry to wash up." : "There is nothing to wash up.";
@@ -68,7 +68,7 @@ export function idleWords(game: GameSnapshot, site: ObjectId | null): string | n
   if (site !== "table") return null;
   if (dish && (dish.overdone || trayCondition(dish.tray) === "Spoiled")) return REFUSALS.spoiled;
   if (tableDirty) {
-    return hands || trays.length || dish ? "Put down what you carry to clear the table." : null;
+    return hands || trays.length || dish || tea.cups ? "Put down what you carry to clear the table." : null;
   }
   const guest = guests.find(({ place }) => place === null);
   if (!guest) return "Nobody is at the table.";

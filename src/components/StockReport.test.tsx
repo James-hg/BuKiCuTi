@@ -241,3 +241,14 @@ describe("the stock and cash report", () => {
     }
   });
 });
+
+it("shows what tea cost on a line of its own, and only once some was bought", () => {
+  const game = gameInShop();
+  expect(figures(draw(game.snapshot()))).not.toHaveProperty("Spent on tea");
+  game.cashbook.record({ id: "tea-1", at: game.clock.now, reason: "tea", cents: -100 });
+  expect(figures(draw(game.snapshot()))).toMatchObject({
+    "Spent on orders": "¥0.00",
+    "Spent on tea": "¥1.00",
+    "Cash now": "¥39.00",
+  });
+});
