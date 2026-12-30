@@ -115,6 +115,16 @@ export class Story {
     this.secondSince = today;
   }
 
+  /**
+   * The day of the lunch that ended chapter 1: the first in which somebody paid,
+   * if chapter 2 had not begun by then. Null for an older game, which has none.
+   */
+  get firstLunch(): number | null {
+    const { secondSince } = this;
+    const lunch = this.shifts.find((shift) => shift.paid > 0 && (secondSince === null || shift.day < secondSince));
+    return lunch ? lunch.day : null;
+  }
+
   data(): StoryData {
     const { joined, shopName, chapter, lineSince, welcome, shifts, pages, read } = this;
     return { joined, shopName, chapter, lineSince, welcome, shifts, pages, read };

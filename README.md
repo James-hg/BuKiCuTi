@@ -8,12 +8,15 @@ That is where it is heading. It is early days: today you can run a one-table lun
 
 ## What you can play today
 
+- **Name your shop** on the first page. The clock waits until you open the door.
 - **Walk in from the street.** Click or tap to walk, drag to look around, scroll or pinch a trackpad to zoom. Press E to use what is in front of you, and P to pause.
 - **Order ingredients** at the writing desk. Riverside Produce is fresher and arrives in two game hours, about a minute of play. Valley Wholesale is cheaper and takes four times as long.
 - **Collect the delivery** by the door and put it in the fridge. Food ages, and much faster out of the cold.
 - **Learn the Sichuan broth** from the old cookbook or by calling Auntie Luo, your neighbour, practise it, then cook a batch.
 - **Portion trays** at the prep island and **heat a pot** on the stove.
 - **Serve lunch.** Turn the sign by the door, take each guest's order, bring them their pot, get paid and clear the table. Guests who wait too long leave.
+- **Decide about the line.** Once word gets round and a line forms at the door, your neighbour asks at the sign what you will do for those who wait.
+- **Keep a journal.** Open it from the pause screen: each lunch is one line in it, and pages are added as your shop goes on.
 - **End the day** at the sign: see how it went, then sleep until 7 AM.
 - **Watch the light change** with the clock, from sunrise to golden hour to a dark street with lit windows.
 - **Keep an eye on things:** throw away what you don't want, and read the stock and cash report.

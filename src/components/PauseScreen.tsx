@@ -15,7 +15,7 @@ export const isContinueKey = (event: KeyboardEvent): boolean =>
   event.key === "Escape" ? !event.repeat : isFreshPress(event, "p");
 
 /** What is said of trouble with the save. */
-const TROUBLE: Readonly<Record<NonNullable<SaveProblem>, string>> = {
+export const TROUBLE: Readonly<Record<NonNullable<SaveProblem>, string>> = {
   unreadable: "Your saved game could not be read. It is set aside, and this is a new game.",
   unavailable: "The game cannot be saved here. It will be lost when you close this page.",
   openElsewhere: "This game is open in another tab. Close that tab, then try again.",
@@ -44,6 +44,9 @@ export function PauseScreen({
   onNextMorning,
   onStartOver,
   onRetry,
+  onBegin,
+  onDecline,
+  onJournal,
 }: Readonly<{
   game: GameSnapshot;
   /** How the player comes back, and what is wrong with the save. */
@@ -57,6 +60,10 @@ export function PauseScreen({
   onStartOver: () => void;
   /** Opens the save again, as when another tab had it. */
   onRetry: () => void;
+  /** For an older game: take up the story, or not. */
+  onBegin: () => void;
+  onDecline: () => void;
+  onJournal: () => void;
 }>) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   /** The button that has focus as each view of the card appears. */
@@ -85,7 +92,8 @@ export function PauseScreen({
   }, []);
 
   // After the effect above, which has opened the dialog by then.
-  useEffect(() => mainRef.current!.focus(), [asking, elsewhere, longAway]);
+  // Also once the story is answered, as the buttons that asked are then gone.
+  useEffect(() => mainRef.current!.focus(), [asking, elsewhere, longAway, game.story.joined]);
 
   return (
     <dialog
@@ -148,6 +156,7 @@ export function PauseScreen({
                 <p>{dayAndTime(game)}</p>
                 <p>{yuan(game.cashCents)}</p>
                 {longAway && <Return game={game} />}
+                {game.story.joined === null && <p className={styles.story}>Your shop has a story now.</p>}
               </>
             )}
           </>
@@ -202,6 +211,16 @@ export function PauseScreen({
               Start the next morning
             </button>
           )}
+          {game.story.joined === null && (
+            <div key="story" className={styles.pair}>
+              <button type="button" className={styles.lesser} onClick={onBegin} onKeyDown={ignoreHeldEnter}>
+                Begin
+              </button>
+              <button type="button" className={styles.lesser} onClick={onDecline} onKeyDown={ignoreHeldEnter}>
+                Not now
+              </button>
+            </div>
+          )}
           <button
             key="continue"
             ref={longAway ? undefined : mainRef}
@@ -215,6 +234,15 @@ export function PauseScreen({
             <kbd className={styles.key} aria-hidden="true">
               P
             </kbd>
+          </button>
+          <button
+            key="journal"
+            type="button"
+            className={styles.lesser}
+            onClick={onJournal}
+            onKeyDown={ignoreHeldEnter}
+          >
+            Journal
           </button>
           <button
             key="ask"

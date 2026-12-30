@@ -43,6 +43,18 @@
   font-weight: 400;
 }
 
+.story {
+  margin-top: 8px;
+  font-weight: 400;
+}
+
+/* The two answers to it, side by side. */
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
 .main,
 .lesser,
 .erase,

@@ -1,0 +1,163 @@
+/* A paper page in the middle of the view, the only part of it that scrolls. */
+.card {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: 420px;
+  max-width: calc(100% - 32px);
+  height: fit-content;
+  max-height: calc(100% - 32px);
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid var(--pine);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--pine);
+  color-scheme: light;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.wide {
+  width: 680px;
+}
+
+/* Only while open: a plain `display` would show a closed dialog. */
+.card[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.card::backdrop {
+  background: rgb(22 60 52 / 60%);
+}
+
+.title {
+  flex: none;
+  padding: 20px 24px 12px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.75rem;
+  overflow-wrap: anywhere;
+}
+
+.body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px 24px 16px;
+  overflow-wrap: anywhere;
+}
+
+.body > * {
+  flex: none;
+}
+
+.body:focus-visible {
+  outline: 3px solid var(--terracotta);
+  outline-offset: -3px;
+}
+
+.footer {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 24px 20px;
+  border-top: 1px solid rgb(22 60 52 / 30%);
+}
+
+.button,
+.lesser {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 2px solid var(--pine);
+  border-radius: 6px;
+  background: var(--pine);
+  color: var(--paper);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.lesser {
+  background: transparent;
+  color: var(--pine);
+}
+
+.button:focus-visible,
+.lesser:focus-visible,
+.field:focus-visible {
+  outline: 3px solid var(--terracotta);
+  outline-offset: 2px;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.label {
+  font-weight: 600;
+}
+
+.field {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 2px solid var(--pine);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--pine);
+  font: inherit;
+}
+
+.wrong {
+  color: var(--terracotta);
+  font-weight: 600;
+}
+
+.heading {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.25rem;
+}
+
+.lunches {
+  display: flex;
+  flex-direction: column;
+  list-style: none;
+}
+
+.lunches li {
+  padding: 6px 0;
+  border-bottom: 1px solid rgb(22 60 52 / 20%);
+}
+
+/* Before and since, side by side, and on a phone one under the other. */
+.groups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  align-items: start;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 12px;
+}
+
+.facts dd {
+  font-weight: 600;
+  text-align: right;
+}
+
+@media (max-width: 699.98px) {
+  .groups {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

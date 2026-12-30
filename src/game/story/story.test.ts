@@ -98,6 +98,7 @@ describe("beginning", () => {
       pages: [],
       read: [],
       mayChoose: false,
+      firstLunch: null,
     });
     lunch(game);
     night(game);
@@ -525,5 +526,57 @@ describe("damaged story data", () => {
     ["a welcome chosen before the line", { lineSince: null, welcome: "tea" }],
   ])("refuses %s", (_, changed) => {
     expect(loadGame({ ...data, story: { ...data.story, ...changed } }, scenes)).toBeNull();
+  });
+});
+
+describe("the lunch that ended chapter 1", () => {
+  /** The same before and after a reload. */
+  const first = (game: Game) => {
+    expect(story(reload(game)).firstLunch).toBe(story(game).firstLunch);
+    return story(game).firstLunch;
+  };
+
+  it("is that of day 1 for a new game that serves then", () => {
+    const game = joined();
+    expect(first(game)).toBeNull();
+    lunch(game);
+    expect(first(game)).toBe(1);
+    night(game);
+    lunch(game);
+    expect(first(game)).toBe(1);
+  });
+
+  it("is that of day 2 for a new game that skips day 1", () => {
+    const game = joined();
+    night(game);
+    lunch(game);
+    expect(first(game)).toBe(2);
+    night(game);
+    lunch(game);
+    expect(first(game)).toBe(2);
+  });
+
+  it("is the first in which somebody paid", () => {
+    const game = joined();
+    lunch(game, 0);
+    expect(first(game)).toBeNull();
+    night(game);
+    lunch(game);
+    expect(first(game)).toBe(2);
+  });
+
+  it.each([
+    ["on its practice evening", false],
+    ["on a later day", true],
+  ])("is not on record for an older game that joins %s", (_, later) => {
+    const game = gameInShop();
+    lunch(game);
+    if (later) night(game);
+    must(game, { type: "beginStory", shopName: "" });
+    expect(first(game)).toBeNull();
+    night(game);
+    lunch(game);
+    expect(story(game).shifts.some((shift) => shift.paid > 0)).toBe(true);
+    expect(first(game)).toBeNull();
   });
 });

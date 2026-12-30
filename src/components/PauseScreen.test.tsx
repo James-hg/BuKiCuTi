@@ -7,7 +7,9 @@ import { isContinueKey, type NightSave, PauseScreen } from "./PauseScreen";
 
 // Opening on top of a sheet, focus, and continuing on a key's release need a
 // real dialog: those are checked in a browser.
-const base = new Game().snapshot();
+const fresh = new Game().snapshot();
+/** A game in the story, where nothing more is asked. */
+const base: GameSnapshot = { ...fresh, story: { ...fresh.story, joined: true } };
 const render = (
   changed: Partial<GameSnapshot> = {},
   visit: Partial<Visit> = {},
@@ -22,6 +24,9 @@ const render = (
       onNextMorning={() => {}}
       onStartOver={() => {}}
       onRetry={() => {}}
+      onBegin={() => {}}
+      onDecline={() => {}}
+      onJournal={() => {}}
     />,
   );
 
@@ -46,11 +51,11 @@ describe("PauseScreen", () => {
     expect(byId(html, describedBy)).toBe("Day 3 · 12:05 PM | ¥23.00");
   });
 
-  it("has Continue, with P and Escape as its shortcuts, and a small Start over", () => {
+  it("has Continue, with P and Escape as its shortcuts, the journal and a small Start over", () => {
     const html = render();
-    expect(html.match(/<button /g)).toHaveLength(2);
+    expect(html.match(/<button /g)).toHaveLength(3);
     expect(html).toMatch(
-      /<button [^>]*type="button"[^>]*aria-keyshortcuts="P Escape"[^>]*><span>Continue<\/span><kbd[^>]*aria-hidden="true"[^>]*>P<\/kbd><\/button><button [^>]*type="button"[^>]*>Start over<\/button>/,
+      /<button [^>]*type="button"[^>]*aria-keyshortcuts="P Escape"[^>]*><span>Continue<\/span><kbd[^>]*aria-hidden="true"[^>]*>P<\/kbd><\/button><button [^>]*type="button"[^>]*>Journal<\/button><button [^>]*type="button"[^>]*>Start over<\/button>/,
     );
   });
 
@@ -138,5 +143,21 @@ describe("isContinueKey", () => {
     ["Enter, which the button handles", { key: "Enter" }],
   ])("ignores %s", (_, fields) => {
     expect(isContinueKey(key(fields))).toBe(false);
+  });
+});
+
+describe("PauseScreen for an older game", () => {
+  it("says the shop has a story now, with Begin and Not now", () => {
+    const html = render({ story: { ...fresh.story, joined: null } });
+    expect(html).toContain("Your shop has a story now.");
+    expect(html).toContain(">Begin</button>");
+    expect(html).toContain(">Not now</button>");
+  });
+
+  it.each([true, false])("asks nothing once joined is %s, and still has the journal", (joined) => {
+    const html = render({ story: { ...fresh.story, joined } });
+    expect(html).not.toContain("Your shop has a story now.");
+    expect(html).not.toContain(">Begin</button>");
+    expect(html).toContain(">Journal</button>");
   });
 });
