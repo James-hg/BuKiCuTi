@@ -64,9 +64,9 @@ describe("the three pots", () => {
   it("shows each with its price and what goes on its tray", () => {
     const shown = words(render(open()));
     for (const line of [
-      "Garden pot", "$7.00", "250 g napa cabbage",
-      "Mushroom pot", "$10.00", "250 g napa cabbage, 125 g mushrooms",
-      "House pot", "$16.00", "250 g napa cabbage, 125 g mushrooms, 200 g sliced beef",
+      "Garden pot", "¥7.00", "250 g napa cabbage",
+      "Mushroom pot", "¥10.00", "250 g napa cabbage, 125 g mushrooms",
+      "House pot", "¥16.00", "250 g napa cabbage, 125 g mushrooms, 200 g sliced beef",
     ]) {
       expect(shown).toContain(line);
     }

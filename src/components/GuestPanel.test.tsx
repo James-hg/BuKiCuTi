@@ -19,7 +19,7 @@ const sheet = (game: Game, guestId = "guest-1-1", dispatch: Dispatch = game.disp
   return { ...draw(() => GuestSheet({ game: game.snapshot(), dispatch: spy, guestId })), spy };
 };
 
-const GARDEN = "Write down Garden pot, $7.00, 0 trays ready";
+const GARDEN = "Write down Garden pot, ¥7.00, 0 trays ready";
 
 describe("the sheet about a guest", () => {
   it("gives their words, and the three pots with prices and trays ready", () => {
@@ -30,9 +30,9 @@ describe("the sheet about a guest", () => {
     const { html } = sheet(game);
     expect(words(html)).toContain("\u201cJust greens in my pot today, please.\u201d");
     for (const name of [
-      "Write down Garden pot, $7.00, 2 trays ready",
-      "Write down Mushroom pot, $10.00, 1 tray ready",
-      "Write down House pot, $16.00, 0 trays ready",
+      "Write down Garden pot, ¥7.00, 2 trays ready",
+      "Write down Mushroom pot, ¥10.00, 1 tray ready",
+      "Write down House pot, ¥16.00, 0 trays ready",
     ]) {
       expect(html).toContain(`aria-label="${name}"`);
     }

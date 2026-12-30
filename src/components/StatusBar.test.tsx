@@ -14,7 +14,7 @@ const render = (changed: Partial<GameSnapshot> = {}) =>
 const lines = (html: string) => [...html.matchAll(/<p>(.*?)<\/p>/g)].map(([, text]) => text);
 
 it("says the day, the time and the cash of a new game", () => {
-  expect(lines(render())).toEqual(["Day 1 · 7:00 AM", "$40.00"]);
+  expect(lines(render())).toEqual(["Day 1 · 7:00 AM", "¥40.00"]);
 });
 
 it.each([
@@ -30,7 +30,7 @@ it("shows a new day from midnight", () => {
 });
 
 it("shows the cash left after spending", () => {
-  expect(lines(render({ cashCents: 2300 }))[1]).toBe("$23.00");
+  expect(lines(render({ cashCents: 2300 }))[1]).toBe("¥23.00");
 });
 
 /** The words of each live region. */
@@ -44,7 +44,7 @@ it("has one live region, for deliveries, there before it has anything to say", (
   expect(live(html)).toEqual([""]);
   expect(html.match(/aria-live|role="/g)).toHaveLength(1);
   // The time and the cash are outside it: they must not be read as they change.
-  expect(lines(html)).toEqual(["Day 1 · 7:00 AM", "$40.00"]);
+  expect(lines(html)).toEqual(["Day 1 · 7:00 AM", "¥40.00"]);
 });
 
 /** A game whose orders, two from Harbour and one from Valley, were all placed at once. */

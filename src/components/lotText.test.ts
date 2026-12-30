@@ -16,15 +16,15 @@ describe("lot texts", () => {
   });
 
   it("says who sold it, when it came, and what was bought for how much", () => {
-    expect(lotOrigin(lot, AT_9_05)).toBe("Harbour Produce, 9:05 AM · 2 kg for $14.00");
+    expect(lotOrigin(lot, AT_9_05)).toBe("Riverside Produce, 9:05 AM · 2 kg for ¥14.00");
     expect(lotOrigin({ ...lot, supplierId: "valley", costCents: 1100 }, AT_9_05)).toBe(
-      "Valley Wholesale, 9:05 AM · 2 kg for $11.00",
+      "Valley Wholesale, 9:05 AM · 2 kg for ¥11.00",
     );
   });
 
   it("names the day once it is not today", () => {
     expect(lotOrigin(lot, AT_9_05 + 24 * 60)).toBe(
-      "Harbour Produce, yesterday, 9:05 AM · 2 kg for $14.00",
+      "Riverside Produce, yesterday, 9:05 AM · 2 kg for ¥14.00",
     );
   });
 });

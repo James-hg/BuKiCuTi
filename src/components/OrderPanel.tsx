@@ -7,7 +7,7 @@ import type { GameSnapshot } from "../game/core/snapshot";
 import { orderState, type Order } from "../game/trade/orderBook";
 import { quote, type Basket } from "../game/trade/quote";
 import { CookCall } from "./CookCall";
-import { dollars, duration, weight, when } from "./format";
+import { yuan, duration, weight, when } from "./format";
 import { ignoreHeldEnter } from "./keys";
 import type { Dispatch, PanelProps } from "./panels";
 import { Sheet } from "./Sheet";
@@ -40,7 +40,7 @@ const totalOf = ({ supplierId, basket }: OrderForm) =>
 function holdUp(totalCents: number, cashCents: number): string {
   if (totalCents === 0) return "Add packs to place an order.";
   return totalCents > cashCents
-    ? `${dollars(totalCents - cashCents)} more than you have`
+    ? `${yuan(totalCents - cashCents)} more than you have`
     : "";
 }
 
@@ -137,15 +137,15 @@ export function OrderSheet({
           <dl className={styles.sums}>
             <div>
               <dt>Total</dt>
-              <dd>{dollars(total)}</dd>
+              <dd>{yuan(total)}</dd>
             </div>
             <div>
               <dt>Cash</dt>
-              <dd>{dollars(game.cashCents)}</dd>
+              <dd>{yuan(game.cashCents)}</dd>
             </div>
             <div>
               <dt>Cash left</dt>
-              <dd>{dollars(game.cashCents - total)}</dd>
+              <dd>{yuan(game.cashCents - total)}</dd>
             </div>
           </dl>
           <p id={reasonId} className={styles.reason} role="status">
@@ -203,9 +203,9 @@ export function OrderSheet({
               <p className={styles.details}>
                 <span className={styles.name}>{name}</span>
                 {low && <span className={styles.low}>Running low</span>}
-                <span>{dollars(offer.priceCents)}</span>
+                <span>{yuan(offer.priceCents)}</span>
                 <span className={styles.small}>
-                  {`${dollars((offer.priceCents * 100) / offer.grams)} per 100 g`}
+                  {`${yuan((offer.priceCents * 100) / offer.grams)} per 100 g`}
                 </span>
               </p>
               <div className={styles.stepper} role="group" aria-label={`Packs of ${name}`}>
@@ -254,7 +254,7 @@ export function OrderSheet({
               <li key={order.id} className={styles.order}>
                 <p className={styles.from}>
                   <span className={styles.name}>{supplierOf(order.supplierId).name}</span>
-                  <span>{dollars(order.totalCents)}</span>
+                  <span>{yuan(order.totalCents)}</span>
                 </p>
                 <p className={styles.small}>
                   {order.lines

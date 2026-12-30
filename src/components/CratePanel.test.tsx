@@ -148,14 +148,14 @@ describe("an order at the door", () => {
     const from = shown.indexOf("At the door");
     expect(shown.slice(from, from + 7)).toEqual([
       "At the door",
-      "Harbour Produce",
-      "$17.00",
+      "Riverside Produce",
+      "¥17.00",
       `Came ${when(game.clock.now, arrivesAt)}, waiting ${game.clock.now - arrivesAt} min`,
       "Mushrooms, 2 kg",
       "Napa cabbage, 1 kg",
       "Check in",
     ]);
-    expect(checkButtons(html)).toEqual([["Check in", "Check in, Harbour Produce, $17.00"]]);
+    expect(checkButtons(html)).toEqual([["Check in", "Check in, Riverside Produce, ¥17.00"]]);
     // The button's description says which delivery it is.
     const described = /aria-label="Check in[^"]*" aria-describedby="([^"]*)"/.exec(html)![1];
     expect(html).toContain(`<p id="${described}"`);
@@ -193,8 +193,8 @@ describe("an order at the door", () => {
   it("is listed longest waiting first, whatever order they were placed in", () => {
     const game = delivered(VALLEY, CABBAGE);
     expect(checkButtons(render(game)).map(([, label]) => label)).toEqual([
-      "Check in, Harbour Produce, $3.00",
-      "Check in, Valley Wholesale, $3.25",
+      "Check in, Riverside Produce, ¥3.00",
+      "Check in, Valley Wholesale, ¥3.25",
     ]);
   });
 
@@ -206,8 +206,8 @@ describe("an order at the door", () => {
     expect(checkButtons(render(game))).toHaveLength(1);
     arrives(game, 1);
     expect(checkButtons(render(game)).map(([, label]) => label)).toEqual([
-      "Check in, Harbour Produce, $3.00",
-      "Check in, Valley Wholesale, $3.25",
+      "Check in, Riverside Produce, ¥3.00",
+      "Check in, Valley Wholesale, ¥3.25",
     ]);
   });
 });
@@ -233,7 +233,7 @@ describe("checking in", () => {
   it("works on either of two orders", () => {
     const game = delivered(CABBAGE, VALLEY);
     expect(check(game, "order-2")).not.toBeNull();
-    expect(checkButtons(render(game))).toEqual([["Check in", "Check in, Harbour Produce, $3.00"]]);
+    expect(checkButtons(render(game))).toEqual([["Check in", "Check in, Riverside Produce, ¥3.00"]]);
     expect(check(game, "order-1")).not.toBeNull();
     expect(checkButtons(render(game))).toEqual([]);
   });

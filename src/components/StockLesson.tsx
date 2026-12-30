@@ -32,7 +32,7 @@ export function lessonWords({ stock }: GameSnapshot): string {
 }
 
 /** What follows the figures, in each teacher's words. */
-export const GRANDPA_COUNTS = "So pick a mark for each thing. When you are down to it, order, not after.";
+export const PAGE_COUNTS = "So pick a mark for each thing. When you are down to it, order, not after.";
 export const SUPPLIER_SAYS = "So tell me your low mark, and ring when you reach it, not when you run out.";
 
 /** Whether the lesson can be read: taught, and no longer being taught. */
@@ -79,26 +79,26 @@ function useShownWhileStudied(game: GameSnapshot) {
   return ref;
 }
 
-/** The handbook's second page. Nothing on the first day. */
+/** The cookbook's second page. Nothing on the first day. */
 export function StockPage({ game, dispatch }: PanelProps) {
   const ref = useShownWhileStudied(game);
   const timeId = useId();
   if (!game.stock.mayStudy && !game.stock.taughtBy) return null;
   return (
     <section ref={ref} className={styles.page} data-busy={game.work !== null}>
-      <h3 className={styles.heading}>Grandpa&rsquo;s shelf count</h3>
+      <h3 className={styles.heading}>How much to keep</h3>
       <div role="status" className={styles.text}>
         {readable(game) && (
           <>
             <p>{lessonWords(game)}</p>
-            <p>{GRANDPA_COUNTS}</p>
+            <p>{PAGE_COUNTS}</p>
           </>
         )}
       </div>
       {!readable(game) &&
         study(
           { game, dispatch },
-          { label: "Study", hint: "Or call Harbour Produce from the desk.", busy: "Reading it until", timeId },
+          { label: "Study", hint: "Or call Riverside Produce from the desk.", busy: "Reading it until", timeId },
         )}
     </section>
   );
@@ -106,7 +106,7 @@ export function StockPage({ game, dispatch }: PanelProps) {
 
 /**
  * On the order sheet, by the telephone: the other way to learn it. Once the
- * handbook has taught it there is nothing here.
+ * cookbook has taught it there is nothing here.
  */
 export function StockCall({ game, dispatch }: PanelProps) {
   const kept = useKeptFocus();
@@ -120,11 +120,11 @@ export function StockCall({ game, dispatch }: PanelProps) {
     <div ref={kept} role="status">
       {(toCall || taughtBy === "supplier") && (
         <section ref={ref} className={styles.page} data-busy={calling}>
-          <h3 className={styles.heading}>{toCall ? "When to reorder" : "Harbour Produce said"}</h3>
+          <h3 className={styles.heading}>{toCall ? "When to reorder" : "Riverside Produce said"}</h3>
           {toCall ? (
             study(
               { game, dispatch },
-              { label: "Call Harbour Produce", hint: "They can tell you when to order.", busy: "On the telephone until", timeId },
+              { label: "Call Riverside Produce", hint: "They can tell you when to order.", busy: "On the telephone until", timeId },
             )
           ) : (
             <blockquote>&ldquo;{`${lessonWords(game)} ${SUPPLIER_SAYS}`}&rdquo;</blockquote>

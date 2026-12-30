@@ -8,7 +8,7 @@ import { draw, finishWork, gameAt, held, words } from "./StovePanel.fake";
 import { renderToStaticMarkup } from "react-dom/server";
 
 const STUDY = "Study, 15 min";
-const CALL = "Call Harbour Produce, 15 min";
+const CALL = "Call Riverside Produce, 15 min";
 
 const nextMorning = (game: Game) => {
   openAt(game, "sign");
@@ -34,18 +34,18 @@ describe("the lesson on reordering", () => {
   it("shows nothing on day 1", () => {
     const game = gameAt("book");
     expect(page(game).html).toBe("");
-    expect(words(book(game))).not.toContain("shelf count");
+    expect(words(book(game))).not.toContain("How much to keep");
     openAt(game, "orders");
     expect(words(call(game))).toBe("");
   });
 
-  it("is a second page of the handbook from day 2", () => {
+  it("is a second page of the cookbook from day 2", () => {
     const game = dayTwo("book");
     const { html, button } = page(game);
-    expect(words(html)).toContain("shelf count");
+    expect(words(html)).toContain("How much to keep");
     expect(words(html)).not.toContain("A delivery takes");
     expect(button(STUDY).props.onKeyDown).toBe(ignoreHeldEnter);
-    expect(book(game).indexOf("broth")).toBeLessThan(book(game).indexOf("shelf count"));
+    expect(book(game).indexOf("broth")).toBeLessThan(book(game).indexOf("How much to keep"));
   });
 
   it("is studied, and then what he wrote can be read", () => {
@@ -65,13 +65,13 @@ describe("the lesson on reordering", () => {
     expect(words(call(game))).toBe("");
   });
 
-  it("can be had from Harbour Produce, and is then in the book too", () => {
+  it("can be had from Riverside Produce, and is then in the book too", () => {
     const game = dayTwo("orders");
     expect(words(call(game))).toContain(CALL);
     game.dispatch({ type: "studyStock" });
     expect(words(call(game))).toContain("On the telephone until 7:1");
     finishWork(game);
-    expect(words(call(game))).toContain("Harbour Produce said");
+    expect(words(call(game))).toContain("Riverside Produce said");
     expect(words(call(game))).not.toContain(CALL);
     openAt(game, "book");
     expect(words(page(game).html)).toContain("A delivery takes");

@@ -12,7 +12,7 @@
 import { LOAD_MS } from "./browser.mjs";
 import { has, play, player, starts } from "./player.mjs";
 
-/** Harbour Produce takes two game hours, which is a minute of play. */
+/** Riverside Produce takes two game hours, which is a minute of play. */
 const DELIVERY_MS = 2 * 60_000;
 
 /** Each step of the playthrough, in order. */
@@ -23,7 +23,7 @@ const steps = (page) => {
       "Start a new game on the street",
       async () => {
         await page.waitFor("the clock", starts("game", "Day 1 · 7:0"), LOAD_MS);
-        await shows("$40.00");
+        await shows("¥40.00");
       },
     ],
     [
@@ -34,15 +34,15 @@ const steps = (page) => {
       },
     ],
     [
-      "Order 2 kg of mushrooms and 1 kg of cabbage from Harbour Produce",
+      "Order 2 kg of mushrooms and 1 kg of cabbage from Riverside Produce",
       async () => {
         await open("desk", "Order food", "Order ingredients");
         await page.press("One more: Mushrooms, 2 kg");
         await page.press("One more: Napa cabbage, 1 kg");
-        await reads("$17.00", "$23.00");
+        await reads("¥17.00", "¥23.00");
         await page.press("Place order");
-        await page.waitFor("the order to be placed", starts("sheet", "Order placed. Harbour Produce arrives "));
-        await shows("$23.00");
+        await page.waitFor("the order to be placed", starts("sheet", "Order placed. Riverside Produce arrives "));
+        await shows("¥23.00");
         await close();
       },
     ],
@@ -51,7 +51,7 @@ const steps = (page) => {
       "Check it in and take all the mushrooms",
       async () => {
         await open("crate", "Check deliveries", "Deliveries");
-        await page.press("Check in, Harbour Produce, $17.00");
+        await page.press("Check in, Riverside Produce, ¥17.00");
         await page.press("Take all of Mushrooms, 2 kg, from Delivery crate");
         await carrying("Mushrooms · 2 kg");
         await close();
@@ -98,7 +98,7 @@ const steps = (page) => {
       },
     ],
     [
-      "Read the report: 3 kg received, 2.8 kg stored, 200 g thrown away, $17.00 spent",
+      "Read the report: 3 kg received, 2.8 kg stored, 200 g thrown away, ¥17.00 spent",
       async () => {
         await open("desk", "Order food", "Order ingredients");
         await page.press("Stock and cash");
@@ -109,14 +109,14 @@ const steps = (page) => {
           "In hand 0 g",
           "Thrown away 200 g 7% of received",
           "Every gram is accounted for.",
-          "Started with $40.00",
-          "Spent on orders $17.00",
-          "Cash now $23.00",
+          "Started with ¥40.00",
+          "Spent on orders ¥17.00",
+          "Cash now ¥23.00",
         );
         await page.waitFor("the one order, received", ({ sheet }) =>
-          sheet.some((line) => /^Harbour Produce \$17\.00 Ordered .+ · Received$/.test(line)),
+          sheet.some((line) => /^Riverside Produce ¥17\.00 Ordered .+ · Received$/.test(line)),
         );
-        await shows("$23.00");
+        await shows("¥23.00");
         await close();
       },
     ],

@@ -31,10 +31,10 @@ describe("DayResults", () => {
       "Guests lost 3",
       "1 gave up waiting for their food",
       "2 left before being asked",
-      "Sales $53.00",
-      "What that food had cost $18.00",
-      "What is left of it $35.00",
-      "Spent on orders $26.50",
+      "Sales ¥53.00",
+      "What that food had cost ¥18.00",
+      "What is left of it ¥35.00",
+      "Spent on orders ¥26.50",
       "Thrown away 250 g",
     ]) {
       expect(html).toContain(line);
@@ -62,7 +62,7 @@ describe("nextTask", () => {
   const order = { id: "order-1", supplierId: "harbour", lines: [], totalCents: 0, placedAt: 0, receivedAt: null };
 
   it.each<[string, Partial<GameSnapshot>]>([
-    ["Learn Grandpa’s broth.", {}],
+    ["Learn the Sichuan broth.", {}],
     ["Collect the delivery by the door.", { ...kitchen(), orders: [{ ...order, arrivesAt: 0 }] }],
     ["Cook a batch of broth.", kitchen()],
     ["Order food.", kitchen([])],

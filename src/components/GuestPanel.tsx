@@ -5,7 +5,7 @@ import { menu, potIds, type PotId } from "../game/content/menu";
 import type { Command } from "../game/core/commands";
 import type { GameSnapshot } from "../game/core/snapshot";
 import { trayCondition } from "../game/kitchen/tray";
-import { dollars } from "./format";
+import { yuan } from "./format";
 import { ignoreHeldEnter } from "./keys";
 import type { PanelProps } from "./panels";
 import { Sheet } from "./Sheet";
@@ -66,7 +66,7 @@ export function GuestSheet({
                     <button
                       type="button"
                       className={styles.pot}
-                      aria-label={`Write down ${name}, ${dollars(priceCents)}, ${ready}`}
+                      aria-label={`Write down ${name}, ${yuan(priceCents)}, ${ready}`}
                       // The second click of a double click is not meant for this.
                       onClick={(event) => {
                         if (event.detail < 2) answer({ type: "takeOrder", guestId: guest.id, potId });
@@ -74,7 +74,7 @@ export function GuestSheet({
                       onKeyDown={ignoreHeldEnter}
                     >
                       <span className={styles.name}>{name}</span>
-                      <span>{dollars(priceCents)}</span>
+                      <span>{yuan(priceCents)}</span>
                       <span className={styles.ready}>{ready}</span>
                     </button>
                   </li>

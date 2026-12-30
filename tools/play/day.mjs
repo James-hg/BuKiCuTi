@@ -28,9 +28,9 @@ const COOKING_MS = 60_000;
 const GUEST_AREA = { x: 385, y: 140, width: 130, height: 130 };
 
 /** The lines on the game that must be the same after a reload. */
-const KEPT = /^(Day \d|\$|Carrying |Open until |The door is closed|The table needs|Not asked yet |! |(Garden|Mushroom|House) pot( ·|:))/;
+const KEPT = /^(Day \d|¥|Carrying |Open until |The door is closed|The table needs|Not asked yet |! |(Garden|Mushroom|House) pot( ·|:))/;
 /** What was just earned, shown beside the cash. It goes by itself, and is not saved. */
-const EARNED = / \+\$[\d.]+$/;
+const EARNED = / \+¥[\d.]+$/;
 
 /** What a reload must not change: the whole pause screen, and the game behind it. */
 function facts({ sheet, game }) {
@@ -52,9 +52,9 @@ const AFTER_LUNCH = [
   "Cooked and served 2.375 kg",
   "Thrown away 0 g 0% of received",
   "Every gram is accounted for.",
-  "Spent on orders $11.50",
-  "Earned $24.00",
-  "Cash now $52.50",
+  "Spent on orders ¥11.50",
+  "Earned ¥24.00",
+  "Cash now ¥52.50",
 ];
 
 /** Each step of the day, in order. */
@@ -163,30 +163,30 @@ const steps = (page) => {
       "Start a new game, walk to the restaurant and go in",
       async () => {
         await page.waitFor("the clock", starts("game", "Day 1 · 7:0"), LOAD_MS);
-        await shows("$40.00");
+        await shows("¥40.00");
         await walkTo("door", "Enter");
         await pressE("to be inside", has("game", "Exit"));
       },
     ],
     [
-      "Order food for the practice day, $11.50",
+      "Order food for the practice day, ¥11.50",
       async () => {
         await open("desk", "Order food", "Order ingredients");
         await page.press("One more: Onions, 1 kg");
         await page.press("One more: Beef bones, 1 kg");
         await page.press("One more: Napa cabbage, 1 kg");
         await page.press("One more: Mushrooms, 500 g");
-        await reads("$11.50", "$28.50");
+        await reads("¥11.50", "¥28.50");
         await page.press("Place order");
-        await page.waitFor("the order to be placed", starts("sheet", "Order placed. Harbour Produce arrives "));
-        await shows("$28.50");
+        await page.waitFor("the order to be placed", starts("sheet", "Order placed. Riverside Produce arrives "));
+        await shows("¥28.50");
         await close();
       },
     ],
     [
-      "Study Grandpa's handbook",
+      "Study the old cookbook",
       async () => {
-        await open("book", "Read the handbook", "Grandpa's handbook");
+        await open("book", "Read the cookbook", "The old cookbook");
         await work("Study the page, 20 min");
         await page.waitFor("the page to be readable", starts("sheet", "Brown the onions first"));
         await close("Close book");
@@ -209,7 +209,7 @@ const steps = (page) => {
       async () => {
         await shows("Delivery at the door", DELIVERY_MS);
         await open("crate", "Check deliveries", "Deliveries");
-        await page.press("Check in, Harbour Produce, $11.50");
+        await page.press("Check in, Riverside Produce, ¥11.50");
         await close();
         await toIsland("Onions", "1 kg");
         await toIsland("Beef bones", "1 kg");
@@ -265,9 +265,9 @@ const steps = (page) => {
           "Cooked and served 1.5 kg",
           "Thrown away 0 g 0% of received",
           "Every gram is accounted for.",
-          "Spent on orders $11.50",
-          "Earned $0.00",
-          "Cash now $28.50",
+          "Spent on orders ¥11.50",
+          "Earned ¥0.00",
+          "Cash now ¥28.50",
         ),
     ],
     [
@@ -282,7 +282,7 @@ const steps = (page) => {
       "Reload with a tray in hand",
       async () => {
         await takeTray("Garden pot");
-        await reload(["Carrying 1 tray · Garden pot, Fresh", "$28.50"]);
+        await reload(["Carrying 1 tray · Garden pot, Fresh", "¥28.50"]);
       },
     ],
     [
@@ -297,7 +297,7 @@ const steps = (page) => {
     [
       "Take the first order and heat its pot",
       async () => {
-        await takeOrder("Garden pot", "$7.00", "2 trays");
+        await takeOrder("Garden pot", "¥7.00", "2 trays");
         await heat("Garden pot");
       },
     ],
@@ -310,25 +310,25 @@ const steps = (page) => {
       "Reload while the guest eats",
       () => reload(["Garden pot · At the table · eating"], { guest: true }),
     ],
-    ["Take $7.00 and clear the table", () => pay("Garden pot", "$7.00", "$35.50")],
+    ["Take ¥7.00 and clear the table", () => pay("Garden pot", "¥7.00", "¥35.50")],
     [
-      "Serve the second guest, and take $10.00",
+      "Serve the second guest, and take ¥10.00",
       async () => {
-        await takeOrder("Mushroom pot", "$10.00", "1 tray");
+        await takeOrder("Mushroom pot", "¥10.00", "1 tray");
         await takeTray("Mushroom pot");
         await heat("Mushroom pot");
         await serve("Mushroom pot");
-        await pay("Mushroom pot", "$10.00", "$45.50");
+        await pay("Mushroom pot", "¥10.00", "¥45.50");
       },
     ],
     [
-      "Serve the third guest, and take $7.00",
+      "Serve the third guest, and take ¥7.00",
       async () => {
-        await takeOrder("Garden pot", "$7.00", "1 tray");
+        await takeOrder("Garden pot", "¥7.00", "1 tray");
         await takeTray("Garden pot");
         await heat("Garden pot");
         await serve("Garden pot");
-        await pay("Garden pot", "$7.00", "$52.50");
+        await pay("Garden pot", "¥7.00", "¥52.50");
       },
     ],
     [
@@ -341,7 +341,7 @@ const steps = (page) => {
       },
     ],
     [
-      "Count what is left: 5 servings, 1.125 kg of food and $52.50",
+      "Count what is left: 5 servings, 1.125 kg of food and ¥52.50",
       async () => {
         await openStove();
         await reads("Broth ready: 5 servings left.");
@@ -352,17 +352,17 @@ const steps = (page) => {
       },
     ],
     [
-      "Read the results: 3 served, none lost, $24.00 of sales",
+      "Read the results: 3 served, none lost, ¥24.00 of sales",
       async () => {
         await openSign();
         await reads(
           "The shop is closed for the day.",
           "Guests served 3",
           "Guests lost 0",
-          "Sales $24.00",
-          "What that food had cost $7.00",
-          "What is left of it $17.00",
-          "Spent on orders $11.50",
+          "Sales ¥24.00",
+          "What that food had cost ¥7.00",
+          "What is left of it ¥17.00",
+          "Spent on orders ¥11.50",
           "Thrown away 0 g",
           "The broth is poured away at 7:00 AM.",
         );
@@ -376,11 +376,11 @@ const steps = (page) => {
         await page.reload();
         await page.waitFor("the game to come back paused", has("sheet", "Paused"));
         await page.waitFor("the second morning", starts("sheet", "Day 2 · 7:0"));
-        await reads("$52.50");
+        await reads("¥52.50");
         await page.press("Continue");
         await shut();
         await page.waitFor("the second morning", starts("game", "Day 2 · 7:"));
-        await shows("$52.50");
+        await shows("¥52.50");
       },
     ],
     [

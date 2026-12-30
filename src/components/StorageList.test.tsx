@@ -216,7 +216,7 @@ describe("how a lot is doing", () => {
     top(game).add(mushrooms(500, wear));
     const html = list(game, "top");
     expect(html).toMatch(new RegExp(`data-condition="${condition}">${condition}<`));
-    const origin = "Harbour Produce, 9:00 AM · 500 g for $4.00";
+    const origin = "Riverside Produce, 9:00 AM · 500 g for ¥4.00";
     for (const name of ["Take Mushrooms, 500 g, from Top shelf", "Take all of Mushrooms, 500 g, from Top shelf"]) {
       expect(describedBy(html, button(html, name))).toEqual([condition, origin]);
     }
@@ -249,8 +249,8 @@ it("tells apart four small packs and one big one from the same order", () => {
   const html = list(game, "crate");
   const origins = [...html.matchAll(/id="[^"]*-origin"[^>]*>([^<]*)</g)];
   expect(origins.map(([, text]) => text)).toEqual([
-    "Harbour Produce, 9:01 AM · 2 kg for $16.00",
-    "Harbour Produce, 9:01 AM · 2 kg for $14.00",
+    "Riverside Produce, 9:01 AM · 2 kg for ¥16.00",
+    "Riverside Produce, 9:01 AM · 2 kg for ¥14.00",
   ]);
 });
 

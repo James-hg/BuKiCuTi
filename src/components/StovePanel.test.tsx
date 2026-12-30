@@ -58,8 +58,8 @@ function stockIsland(game: Game) {
 describe("the stove before the recipe is known", () => {
   it("says where to ask", () => {
     const { text, html } = stove(gameAt("stove"));
-    expect(text).toContain("you don’t know how his broth begins");
-    expect(text).toContain("Read his handbook on the counter, or call the market cook from the desk.");
+    expect(text).toContain("you don’t know how the broth begins");
+    expect(text).toContain("Read the old cookbook on the counter, or call Auntie Luo from the desk.");
     expect(html).not.toContain("Try this order");
   });
 

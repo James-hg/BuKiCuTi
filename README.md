@@ -1,23 +1,23 @@
 # BuKiCuTi
 
-A browser game about growing a family hotpot restaurant in a coastal city. Run the kitchen yourself, learn from Grandpa's journal, train a team and adapt when a shift goes wrong.
+A browser game about a hotpot shop of your own: Jianyang, 1994, one table and ¥40.00 to start with. Run the kitchen yourself, learn from an old cookbook and a neighbour who cooks, and decide what to do when things get busy.
 
 That is where it is heading. It is early days: today you can run a one-table lunch by yourself, day after day.
 
-![The family restaurant on the waterfront early on day 1, with the shopkeeper on the pavement outside](.github/images/street.jpg)
+![The shop on the waterfront early on day 1, with the shopkeeper on the pavement outside](.github/images/street.jpg)
 
 ## What you can play today
 
 - **Walk in from the street.** Click or tap to walk, drag to look around, scroll or pinch a trackpad to zoom. Press E to use what is in front of you, and P to pause.
-- **Order ingredients** at the writing desk. Harbour Produce is fresher and arrives in two game hours, about a minute of play. Valley Wholesale is cheaper and takes four times as long.
+- **Order ingredients** at the writing desk. Riverside Produce is fresher and arrives in two game hours, about a minute of play. Valley Wholesale is cheaper and takes four times as long.
 - **Collect the delivery** by the door and put it in the fridge. Food ages, and much faster out of the cold.
-- **Learn Grandpa's broth** from his handbook or by calling the market cook, practise it, then cook a batch.
+- **Learn the Sichuan broth** from the old cookbook or by calling Auntie Luo, your neighbour, practise it, then cook a batch.
 - **Portion trays** at the prep island and **heat a pot** on the stove.
 - **Serve lunch.** Turn the sign by the door, take each guest's order, bring them their pot, get paid and clear the table. Guests who wait too long leave.
 - **End the day** at the sign: see how it went, then sleep until 7 AM.
 - **Watch the light change** with the clock, from sunrise to golden hour to a dark street with lit windows.
 - **Keep an eye on things:** throw away what you don't want, and read the stock and cash report.
-- **Know when to reorder.** From the second day, learn it from the handbook or the supplier, then set a level for each food and be told when it runs low.
+- **Know when to reorder.** From the second day, learn it from the cookbook or the supplier, then set a level for each food and be told when it runs low.
 - **Close the page whenever you like.** The game saves itself in your browser and comes back paused at the same moment.
 
 ![The open fridge, with mushrooms and napa cabbage on its shelves, both still fresh](.github/images/fridge.jpg)

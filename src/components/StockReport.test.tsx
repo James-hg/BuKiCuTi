@@ -19,7 +19,7 @@ function order(
   expect(game.dispatch({ type: "placeOrder", supplierId, basket })).toEqual({ ok: true });
 }
 
-/** 2 kg of mushrooms and 1 kg of cabbage, $17.00. */
+/** 2 kg of mushrooms and 1 kg of cabbage, ¥17.00. */
 const usual = { "harbour-mushrooms-2kg": 1, "harbour-napa-cabbage-1kg": 1 };
 
 const at = (hour: number, minute = 0) => hour * 60 + minute;
@@ -88,9 +88,9 @@ const food = (
 });
 
 const cash = (spent: string, now: string) => ({
-  "Started with": "$40.00",
+  "Started with": "¥40.00",
   "Spent on orders": spent,
-  Earned: "$0.00",
+  Earned: "¥0.00",
   "Cash now": now,
 });
 
@@ -104,7 +104,7 @@ describe("the stock and cash report", () => {
     const html = draw(gameInShop().snapshot());
     expect(figures(html)).toEqual({
       ...food("0 g", "0 g", "0 g", "0 g", "0 g"),
-      ...cash("$0.00", "$40.00"),
+      ...cash("¥0.00", "¥40.00"),
     });
     expect(verdict(html)).toBe("Every gram is accounted for.");
     expect(html).toContain("No orders yet.");
@@ -117,11 +117,11 @@ describe("the stock and cash report", () => {
     const html = draw(game.snapshot());
     expect(figures(html)).toEqual({
       ...food("3 kg", "0 g", "0 g", "0 g", "0 g"),
-      ...cash("$17.00", "$23.00"),
+      ...cash("¥17.00", "¥23.00"),
     });
     expect(verdict(html)).toBe("Every gram is accounted for.");
     expect(orderRows(html)).toEqual([
-      ["Harbour Produce", "$17.00", "Ordered 7:05 AM · On the way"],
+      ["Riverside Produce", "¥17.00", "Ordered 7:05 AM · On the way"],
     ]);
     expect(html).not.toContain("No orders yet.");
   });
@@ -154,7 +154,7 @@ describe("the stock and cash report", () => {
     const html = draw(game.snapshot());
     expect(figures(html)).toEqual({
       ...food("0 g", "3 kg", "2.5 kg", "300 g", "200 g|7% of received"),
-      ...cash("$17.00", "$23.00"),
+      ...cash("¥17.00", "¥23.00"),
     });
     expect(verdict(html)).toBe("Every gram is accounted for.");
     expect(orderRows(html)[0].at(-1)).toBe("Ordered 7:05 AM · Received");
@@ -186,7 +186,7 @@ describe("the stock and cash report", () => {
       ...game,
       report: { ...game.report, openingCents: 4000, spentCents: 1700, cashCents: 2100 },
     };
-    expect(figures(draw(made))).toMatchObject(cash("$17.00", "$21.00"));
+    expect(figures(draw(made))).toMatchObject(cash("¥17.00", "¥21.00"));
   });
 
   it("has one row for each order, and their costs add up to what was spent", () => {
@@ -197,14 +197,14 @@ describe("the stock and cash report", () => {
     order(game, { "harbour-napa-cabbage-1kg": 1 }, { minute: at(9, 30) });
     const html = draw(game.snapshot());
     expect(orderRows(html)).toEqual([
-      ["Harbour Produce", "$4.00", "Ordered 7:05 AM · Received"],
-      ["Valley Wholesale", "$4.80", "Ordered 9:30 AM · On the way"],
-      ["Harbour Produce", "$3.00", "Ordered 9:30 AM · On the way"],
+      ["Riverside Produce", "¥4.00", "Ordered 7:05 AM · Received"],
+      ["Valley Wholesale", "¥4.80", "Ordered 9:30 AM · On the way"],
+      ["Riverside Produce", "¥3.00", "Ordered 9:30 AM · On the way"],
     ]);
     const costs = orderRows(html).map(([, cost]) => Number(cost.slice(1)) * 100);
     const spent = costs.reduce((sum, cents) => sum + cents, 0);
     expect(spent).toBe(game.snapshot().report.spentCents);
-    expect(figures(html)["Spent on orders"]).toBe("$11.80");
+    expect(figures(html)["Spent on orders"]).toBe("¥11.80");
   });
 
   it("names the day of an order from an earlier one", () => {

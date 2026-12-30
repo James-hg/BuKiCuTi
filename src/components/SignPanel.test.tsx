@@ -189,13 +189,13 @@ describe("the café next door", () => {
   it("offers an afternoon's work in the morning, which pays and costs the lunch", () => {
     const game = broke(8 * 60);
     const drawn = sheet(game);
-    expect(words(drawn.html)).toContain("$20.00. Back at 3:00 PM, no lunch today.");
+    expect(words(drawn.html)).toContain("¥20.00. Back at 3:00 PM, no lunch today.");
     press(drawn, "Help at the café next door");
     expect([game.cashbook.balanceCents, game.clock.minuteOfDay, game.day.phase, game.panel]).toEqual([
       2000, 15 * 60, "closed", "sign",
     ]);
     const after = words(sheet(game).html);
-    expect(after).toContain("The café next door paid $20.00.");
+    expect(after).toContain("The café next door paid ¥20.00.");
     expect(after).toContain("No lunch was held today");
   });
 

@@ -5,12 +5,12 @@ import { COOK_SAYS, CookCall } from "./CookCall";
 import { ignoreHeldEnter } from "./keys";
 import { draw, finishWork, gameAt, held, words } from "./StovePanel.fake";
 
-const CALL = "Call the market cook, 20 min";
+const CALL = "Call Auntie Luo, 20 min";
 
 const call = (game: Game) =>
   draw(() => CookCall({ game: game.snapshot(), dispatch: (command) => game.dispatch(command) }));
 
-describe("calling the market cook", () => {
+describe("calling Auntie Luo", () => {
   it("teaches the broth over the telephone, once", () => {
     const game = gameAt("orders");
     expect(call(game).button(CALL).props.onKeyDown).toBe(ignoreHeldEnter);
@@ -22,19 +22,19 @@ describe("calling the market cook", () => {
 
     const busy = call(game);
     expect(held(busy.html, CALL)).toBe(true);
-    expect(words(busy.html)).not.toContain("The market cook said");
+    expect(words(busy.html)).not.toContain("Auntie Luo said");
     const { until } = game.work!;
     busy.press(CALL);
     expect(game.work!.until).toBe(until);
 
     finishWork(game);
     const { html } = call(game);
-    expect(words(html)).toContain("The market cook said");
+    expect(words(html)).toContain("Auntie Luo said");
     expect(words(html)).toContain("No bone goes near that pot before they&#x27;re brown");
     expect(html).not.toContain("<button");
   });
 
-  it("says nothing once the handbook has taught it", () => {
+  it("says nothing once the cookbook has taught it", () => {
     const game = gameAt("book");
     game.dispatch({ type: "study" });
     finishWork(game);

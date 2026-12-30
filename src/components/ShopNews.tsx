@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { menu } from "../game/content/menu";
 import type { GameSnapshot, StoveView } from "../game/core/snapshot";
 import type { Leaving } from "../game/service/guests";
-import { dollars } from "./format";
+import { yuan } from "./format";
 import { REFUSALS, SPOIL_WARNING, spoilsIn } from "./ShopNews.words";
 import styles from "./ShopNews.module.css";
 
@@ -55,7 +55,7 @@ export function shopNews(before: GameSnapshot, after: GameSnapshot): string | nu
     return "A guest has finished and wants to pay.";
   }
   const paid = after.result.soldCents - before.result.soldCents;
-  return paid > 0 ? `Paid: +${dollars(paid)}.` : null;
+  return paid > 0 ? `Paid: +${yuan(paid)}.` : null;
 }
 
 /** The news now up, and how many there have been, so that the same words show anew. */

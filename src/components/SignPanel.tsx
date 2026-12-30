@@ -15,7 +15,7 @@ import {
 import type { Command } from "../game/core/commands";
 import type { GameSnapshot } from "../game/core/snapshot";
 import { DayResults } from "./DayResults";
-import { dollars, timeOfDay, when } from "./format";
+import { yuan, timeOfDay, when } from "./format";
 import { ignoreHeldEnter } from "./keys";
 import type { PanelProps } from "./panels";
 import { Sheet } from "./Sheet";
@@ -89,7 +89,7 @@ function cafeHelp(game: GameSnapshot, help: () => void) {
           onKeyDown={ignoreHeldEnter}
         >
           <span className={styles.name}>Help at the café next door</span>
-          <span>{`${dollars(CAFE_PAY_CENTS)}. Back at ${timeOfDay(LAST_CLOSING)}, no lunch today.`}</span>
+          <span>{`${yuan(CAFE_PAY_CENTS)}. Back at ${timeOfDay(LAST_CLOSING)}, no lunch today.`}</span>
         </button>
       ) : (
         <p>The café next door needs help tomorrow morning.</p>

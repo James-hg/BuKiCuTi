@@ -6,7 +6,7 @@ import { conditionOf } from "../game/kitchen/food";
 import { trayCondition } from "../game/kitchen/tray";
 import type { Leaving } from "../game/service/guests";
 import { orderState } from "../game/trade/orderBook";
-import { dollars, weight } from "./format";
+import { yuan, weight } from "./format";
 import styles from "./DayResults.module.css";
 
 /** Why a guest went without eating, in words that follow a number. */
@@ -29,7 +29,7 @@ export function DayResults({ game }: { game: GameSnapshot }) {
     return (
       <div className={styles.results}>
         <p>No lunch was held today, so there is no income from it.</p>
-        {cafeCents > 0 && <p>{`The café next door paid ${dollars(cafeCents)}.`}</p>}
+        {cafeCents > 0 && <p>{`The café next door paid ${yuan(cafeCents)}.`}</p>}
       </div>
     );
   }
@@ -37,10 +37,10 @@ export function DayResults({ game }: { game: GameSnapshot }) {
   const rows = [
     ["Guests served", served],
     ["Guests lost", reasons.reduce((sum, [, count]) => sum + count, 0)],
-    ["Sales", dollars(soldCents)],
-    ["What that food had cost", dollars(foodCents)],
-    ["What is left of it", dollars(soldCents - foodCents)],
-    ["Spent on orders", dollars(orderedCents)],
+    ["Sales", yuan(soldCents)],
+    ["What that food had cost", yuan(foodCents)],
+    ["What is left of it", yuan(soldCents - foodCents)],
+    ["Spent on orders", yuan(orderedCents)],
     ["Thrown away", weight(binnedGrams)],
   ] as const;
   return (
@@ -65,7 +65,7 @@ export function DayResults({ game }: { game: GameSnapshot }) {
 /** One thing worth doing next, or null. The first that applies. */
 export function nextTask(game: GameSnapshot): string | null {
   const { recipe, orders, now, stove, shop, dishes, minuteOfDay } = game;
-  if (!recipe.learned) return "Learn Grandpa’s broth.";
+  if (!recipe.learned) return "Learn the Sichuan broth.";
   if (orders.some((order) => orderState(order, now) === "atDoor")) {
     return "Collect the delivery by the door.";
   }
