@@ -3,7 +3,7 @@
 import { foods } from "../game/content/foods";
 import { suppliers } from "../game/content/suppliers";
 import type { Lot } from "../game/kitchen/food";
-import { dollars, weight, when } from "./format";
+import { yuan, weight, when } from "./format";
 
 export const lotName = ({ foodId }: Lot): string => foods[foodId].name;
 
@@ -16,5 +16,5 @@ export function lotOrigin(
   now: number,
 ): string {
   const { name } = suppliers.find(({ id }) => id === supplierId)!;
-  return `${name}, ${when(now, arrivedAt)} · ${weight(grams)} for ${dollars(costCents)}`;
+  return `${name}, ${when(now, arrivedAt)} · ${weight(grams)} for ${yuan(costCents)}`;
 }

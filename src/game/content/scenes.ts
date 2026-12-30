@@ -76,8 +76,8 @@ export const serviceSpots: Readonly<
   guests: spot("guests", cell(1, 7), cell(1, 6), "Talk to the guest"),
   table: spot("table", cell(2, 3), cell(3, 3), "See to the table"),
   stove: spot("stove", cell(6, 1), cell(6, 2), "Use stove"),
-  /** Grandpa's handbook, lying on the counter by the stove. */
-  book: spot("book", cell(5, 1), cell(5, 2), "Read the handbook"),
+  /** The old cookbook, lying on the counter by the stove. */
+  book: spot("book", cell(5, 1), cell(5, 2), "Read the cookbook"),
   sink: spot("sink", cell(3, 1), cell(3, 2), "Wash up"),
   island: spot("island", cell(5, 3), cell(6, 3), "Portion food"),
   /** The board by the door that opens and closes the shop. */

@@ -147,7 +147,7 @@ describe("the order sheet", () => {
 
   it("offers both suppliers as one choice, the first one taken", () => {
     expect(texts(html, "label")).toEqual([
-      ["Harbour Produce", "Fresh · Arrives in 2 h"],
+      ["Riverside Produce", "Fresh · Arrives in 2 h"],
       ["Valley Wholesale", "Standard · Arrives in 8 h"],
     ]);
     const radios = html.match(/<input[^>]*>/g)!;
@@ -164,17 +164,17 @@ describe("the order sheet", () => {
 
   it("shows each offer's size, price and price per 100 g", () => {
     expect(texts(html, "li")).toEqual([
-      ["Mushrooms, 500 g", "$4.00", "$0.80 per 100 g", "−", "0", "+"],
-      ["Mushrooms, 2 kg", "$14.00", "$0.70 per 100 g", "−", "0", "+"],
-      ["Napa cabbage, 1 kg", "$3.00", "$0.30 per 100 g", "−", "0", "+"],
-      ["Sliced beef, 500 g", "$12.00", "$2.40 per 100 g", "−", "0", "+"],
-      ["Onions, 1 kg", "$1.50", "$0.15 per 100 g", "−", "0", "+"],
-      ["Beef bones, 1 kg", "$3.00", "$0.30 per 100 g", "−", "0", "+"],
+      ["Mushrooms, 500 g", "¥4.00", "¥0.80 per 100 g", "−", "0", "+"],
+      ["Mushrooms, 2 kg", "¥14.00", "¥0.70 per 100 g", "−", "0", "+"],
+      ["Napa cabbage, 1 kg", "¥3.00", "¥0.30 per 100 g", "−", "0", "+"],
+      ["Sliced beef, 500 g", "¥12.00", "¥2.40 per 100 g", "−", "0", "+"],
+      ["Onions, 1 kg", "¥1.50", "¥0.15 per 100 g", "−", "0", "+"],
+      ["Beef bones, 1 kg", "¥3.00", "¥0.30 per 100 g", "−", "0", "+"],
     ]);
   });
 
   it("shows the total, the cash and what would be left", () => {
-    expect(texts(html, "dl")[0]).toEqual(["Total", "$0.00", "Cash", "$40.00", "Cash left", "$40.00"]);
+    expect(texts(html, "dl")[0]).toEqual(["Total", "¥0.00", "Cash", "¥40.00", "Cash left", "¥40.00"]);
   });
 
   it("has named buttons that submit nothing, act once on a held Enter, and stay focusable", () => {
@@ -217,7 +217,7 @@ describe("placing an order", () => {
     const game = atDesk();
     const form = filled(game, { [SMALL]: 10 });
     const made = sheet(game, form);
-    expect(sums(made.html)).toEqual(["$40.00", "$40.00", "$0.00"]);
+    expect(sums(made.html)).toEqual(["¥40.00", "¥40.00", "¥0.00"]);
     expect([status(made.html), held(made.html)]).toEqual(["", false]);
     made.press("Place order");
     expect(game.snapshot().cashCents).toBe(0);
@@ -228,8 +228,8 @@ describe("placing an order", () => {
     game.cashbook.record({ id: "spent", at: game.clock.now, reason: "order", cents: -3601 });
     const form = filled(game, { [SMALL]: 1 });
     const made = sheet(game, form);
-    expect(sums(made.html)).toEqual(["$4.00", "$3.99", "-$0.01"]);
-    expect([status(made.html), held(made.html)]).toEqual(["$0.01 more than you have", true]);
+    expect(sums(made.html)).toEqual(["¥4.00", "¥3.99", "-¥0.01"]);
+    expect([status(made.html), held(made.html)]).toEqual(["¥0.01 more than you have", true]);
     expect(made.press("Place order")).toBe(form);
     expect(game.snapshot().orders).toEqual([]);
   });
@@ -242,15 +242,15 @@ describe("placing an order", () => {
     // One snapshot, drawn by both.
     const made = sheet(game, after);
     const bar = renderToStaticMarkup(<StatusBar game={made.snapshot} />);
-    expect(texts(bar, "p").flat()).toContain("$23.00");
-    expect(sums(made.html)).toEqual(["$0.00", "$23.00", "$23.00"]);
+    expect(texts(bar, "p").flat()).toContain("¥23.00");
+    expect(sums(made.html)).toEqual(["¥0.00", "¥23.00", "¥23.00"]);
     expect(counts(made.html)).toEqual([0, 0, 0, 0, 0, 0]);
-    expect(status(made.html)).toBe("Order placed. Harbour Produce arrives 9:05 AM.");
-    expect(rows(made.html)).toEqual([["Harbour Produce", "Arrives 9:05 AM"]]);
+    expect(status(made.html)).toBe("Order placed. Riverside Produce arrives 9:05 AM.");
+    expect(rows(made.html)).toEqual([["Riverside Produce", "Arrives 9:05 AM"]]);
     // Up to the report, which has rows of its own.
     expect(texts(made.html.split("<details")[0], "li").at(-1)).toEqual([
-      "Harbour Produce",
-      "$17.00",
+      "Riverside Produce",
+      "¥17.00",
       "Mushrooms, 2 kg · Napa cabbage, 1 kg",
       "Arrives 9:05 AM",
     ]);
@@ -301,7 +301,7 @@ describe("placing an order", () => {
     expect(after).toEqual(emptyForm("valley"));
     const valley = sheet(game, after).html;
     expect(counts(valley)).toEqual([0, 0, 0, 0, 0, 0]);
-    expect(valley).toContain("$3.25");
+    expect(valley).toContain("¥3.25");
   });
 
   it("keeps the supplier and basket while time passes and an order arrives", () => {
@@ -312,7 +312,7 @@ describe("placing an order", () => {
     const { html } = sheet(game, form);
     expect(counts(html)).toEqual([0, 0, 3, 0, 0, 0]);
     expect(html).toMatch(/<input[^>]*checked=""[^>]*value="valley"|<input[^>]*value="valley"[^>]*checked=""/);
-    expect(sums(html)).toEqual(["$7.20", "$36.00", "$28.80"]);
+    expect(sums(html)).toEqual(["¥7.20", "¥36.00", "¥28.80"]);
   });
 
   it("stops plus at the most in one order, and says why", () => {
@@ -325,8 +325,8 @@ describe("placing an order", () => {
       new RegExp(`<p id="${more["aria-describedby"]}"[^>]*>That is the most in one order.</p>`),
     );
     expect(made.press("One more: Mushrooms, 500 g")).toBe(form);
-    expect(sums(made.html)[0]).toBe("$396.00");
-    expect(status(made.html)).toBe("$356.00 more than you have");
+    expect(sums(made.html)[0]).toBe("¥396.00");
+    expect(status(made.html)).toBe("¥356.00 more than you have");
     expect(held(made.html)).toBe(true);
   });
 
@@ -347,8 +347,8 @@ describe("calling the cook from the order sheet", () => {
   it("sits below what is coming and above the stock report", () => {
     const { html } = sheet(atDesk());
     const at = (text: string) => html.indexOf(text);
-    expect(at("Nothing on the way.")).toBeLessThan(at("Call the market cook"));
-    expect(at("Call the market cook")).toBeLessThan(at("<details"));
+    expect(at("Nothing on the way.")).toBeLessThan(at("Call Auntie Luo"));
+    expect(at("Call Auntie Luo")).toBeLessThan(at("<details"));
   });
 
   it("leaves a filled basket and its supplier as they were, during the call and after", () => {
@@ -359,7 +359,7 @@ describe("calling the cook from the order sheet", () => {
     while (game.work) game.tick(0.5);
     const { html } = sheet(game, form);
     expect(counts(html)).toEqual([0, 0, 3, 0, 0, 0]);
-    expect(sums(html)).toEqual(["$7.20", "$40.00", "$32.80"]);
+    expect(sums(html)).toEqual(["¥7.20", "¥40.00", "¥32.80"]);
     expect(status(html)).toBe("");
     expect(held(html)).toBe(false);
   });
@@ -393,13 +393,13 @@ describe("what is coming", () => {
     until(game, at(23));
     const after = order(game, { [SMALL]: 1 });
     const made = sheet(game, after);
-    expect(status(made.html)).toBe("Order placed. Harbour Produce arrives tomorrow, 1:00 AM.");
-    expect(rows(made.html)).toEqual([["Harbour Produce", "Arrives tomorrow, 1:00 AM"]]);
+    expect(status(made.html)).toBe("Order placed. Riverside Produce arrives tomorrow, 1:00 AM.");
+    expect(rows(made.html)).toEqual([["Riverside Produce", "Arrives tomorrow, 1:00 AM"]]);
     // The words of the order stay as they were on the other side of midnight.
     until(game, at(0, 10, 2));
     const later = sheet(game, after).html;
     expect(status(later)).toBe(status(made.html));
-    expect(rows(later)).toEqual([["Harbour Produce", "Arrives 1:00 AM"]]);
+    expect(rows(later)).toEqual([["Riverside Produce", "Arrives 1:00 AM"]]);
   });
 
   it("shows an arrival at the door, and says it once", () => {
@@ -408,19 +408,19 @@ describe("what is coming", () => {
     until(game, at(7, 5));
     order(game, { [SMALL]: 1 });
     const before = sheet(game, undefined, openedAt).html;
-    expect(rows(before)).toEqual([["Harbour Produce", "Arrives 9:05 AM"]]);
+    expect(rows(before)).toEqual([["Riverside Produce", "Arrives 9:05 AM"]]);
     expect(spoken(before)).toEqual([]);
 
-    const said = ["Harbour Produce: at the door since 9:05 AM."];
+    const said = ["Riverside Produce: at the door since 9:05 AM."];
     until(game, at(9, 5));
     const there = sheet(game, undefined, openedAt).html;
-    expect(rows(there)).toEqual([["Harbour Produce", "At the door since 9:05 AM"]]);
+    expect(rows(there)).toEqual([["Riverside Produce", "At the door since 9:05 AM"]]);
     expect(spoken(there)).toEqual(said);
 
     // Never worded anew, so never said again: not even once the day has turned.
     until(game, at(0, 1, 2));
     const tomorrow = sheet(game, undefined, openedAt).html;
-    expect(rows(tomorrow)).toEqual([["Harbour Produce", "At the door since yesterday, 9:05 AM"]]);
+    expect(rows(tomorrow)).toEqual([["Riverside Produce", "At the door since yesterday, 9:05 AM"]]);
     expect(spoken(tomorrow)).toEqual(said);
   });
 
@@ -438,9 +438,9 @@ describe("what is coming", () => {
     order(game, { "valley-napa-cabbage-1kg": 1 }, "valley");
     order(game, { [SMALL]: 1 });
     const who = () => rows(sheet(game).html).map(([name]) => name);
-    expect(who()).toEqual(["Harbour Produce", "Valley Wholesale"]);
+    expect(who()).toEqual(["Riverside Produce", "Valley Wholesale"]);
     until(game, game.clock.now + 130);
-    expect(who()).toEqual(["Valley Wholesale", "Harbour Produce"]);
+    expect(who()).toEqual(["Valley Wholesale", "Riverside Produce"]);
     expect(rows(sheet(game).html).map(([, state]) => state!.split(" ")[0])).toEqual(["Arrives", "At"]);
   });
 
@@ -520,7 +520,7 @@ describe("low stock on the order sheet", () => {
 
   it("shows nothing of it on day 1", () => {
     const { html } = sheet(atDesk());
-    expect(html).not.toContain("Harbour Produce said");
+    expect(html).not.toContain("Riverside Produce said");
     expect(html).not.toContain("Call Harbour");
     expect(html).not.toContain("Low stock");
   });

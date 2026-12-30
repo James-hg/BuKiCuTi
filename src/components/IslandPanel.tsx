@@ -5,7 +5,7 @@ import { foods } from "../game/content/foods";
 import { menu, potIds, type Need } from "../game/content/menu";
 import { missingFood } from "../game/kitchen/storage";
 import { cannotTake, carrying } from "./CarriedItem";
-import { dollars, weight } from "./format";
+import { yuan, weight } from "./format";
 import { ignoreHeldEnter } from "./keys";
 import type { PanelProps } from "./panels";
 import { Sheet } from "./Sheet";
@@ -60,7 +60,7 @@ export function IslandPanel({ game, dispatch }: PanelProps) {
             <li key={potId} className={styles.pot}>
               <p className={styles.name}>
                 {name}
-                <span className={styles.price}>{dollars(priceCents)}</span>
+                <span className={styles.price}>{yuan(priceCents)}</span>
               </p>
               <p className={styles.needs}>{listed(needs)}</p>
               <button

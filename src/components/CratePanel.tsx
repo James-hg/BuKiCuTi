@@ -6,7 +6,7 @@ import { suppliers } from "../game/content/suppliers";
 import type { GameSnapshot } from "../game/core/snapshot";
 import { orderState } from "../game/trade/orderBook";
 import { cannotTake, carrying } from "./CarriedItem";
-import { dollars, duration, weight, when } from "./format";
+import { yuan, duration, weight, when } from "./format";
 import { ignoreHeldEnter } from "./keys";
 import type { Dispatch, PanelProps } from "./panels";
 import { Sheet } from "./Sheet";
@@ -109,7 +109,7 @@ export function CratePanel({ game, dispatch }: PanelProps) {
             <ul className={styles.orders}>
               {waiting.map((order) => {
                 const { name } = suppliers.find(({ id }) => id === order.supplierId)!;
-                const total = dollars(order.totalCents);
+                const total = yuan(order.totalCents);
                 const waited = now - order.arrivesAt;
                 const cameId = `${id}${order.id}`;
                 return (

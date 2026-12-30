@@ -43,7 +43,7 @@ describe("PauseScreen", () => {
   it("says the day, the time and the cash, as its description", () => {
     const html = render({ day: 3, minuteOfDay: 12 * 60 + 7, cashCents: 2300 });
     const describedBy = html.match(/<dialog[^>]*aria-describedby="([^"]+)"/)![1];
-    expect(byId(html, describedBy)).toBe("Day 3 · 12:05 PM | $23.00");
+    expect(byId(html, describedBy)).toBe("Day 3 · 12:05 PM | ¥23.00");
   });
 
   it("has Continue, with P and Escape as its shortcuts, and a small Start over", () => {
@@ -69,7 +69,7 @@ describe("PauseScreen", () => {
     expect(html).toContain("open in another tab");
     expect(html.match(/<button /g)).toHaveLength(1);
     expect(html).toContain(">Try again</button>");
-    expect(html).not.toMatch(/Continue|Start over|aria-keyshortcuts|Day 3|\$/);
+    expect(html).not.toMatch(/Continue|Start over|aria-keyshortcuts|Day 3|¥/);
   });
 });
 
@@ -94,10 +94,10 @@ describe("PauseScreen after weeks away", () => {
   it("offers the next morning first, and going on where they were", () => {
     const html = render({ day: 3 }, { awayMs: WEEKS_2 });
     expect(html).toContain(">Welcome back</h2>");
-    expect(html).toContain("$40.00");
+    expect(html).toContain("¥40.00");
     expect(html).toContain("Food: none");
     expect(html).toContain("Waiting: nothing");
-    expect(html).toContain("Next: Learn Grandpa’s broth.");
+    expect(html).toContain("Next: Learn the Sichuan broth.");
     expect(html).toMatch(/>Start the next morning<\/button><button [^>]*><span>Continue where I was<\/span>/);
   });
 

@@ -4,7 +4,7 @@ import { suppliers } from "../game/content/suppliers";
 import type { GameSnapshot } from "../game/core/snapshot";
 import { orderState, type OrderState } from "../game/trade/orderBook";
 import { foodBalance } from "../game/trade/report";
-import { dollars, weight, when } from "./format";
+import { yuan, weight, when } from "./format";
 import { ignoreHeldEnter } from "./keys";
 import styles from "./StockReport.module.css";
 
@@ -86,10 +86,10 @@ export function StockReport({ game }: { game: GameSnapshot }) {
       <Sums
         caption="Cash"
         rows={[
-          ["Started with", dollars(report.openingCents)],
-          ["Spent on orders", dollars(report.spentCents)],
-          ["Earned", dollars(report.earnedCents)],
-          ["Cash now", dollars(report.cashCents)],
+          ["Started with", yuan(report.openingCents)],
+          ["Spent on orders", yuan(report.spentCents)],
+          ["Earned", yuan(report.earnedCents)],
+          ["Cash now", yuan(report.cashCents)],
         ]}
       />
       <h4 className={styles.heading}>All orders</h4>
@@ -101,7 +101,7 @@ export function StockReport({ game }: { game: GameSnapshot }) {
                 <span className={styles.name}>
                   {suppliers.find(({ id }) => id === order.supplierId)!.name}
                 </span>
-                <span>{dollars(order.totalCents)}</span>
+                <span>{yuan(order.totalCents)}</span>
               </p>
               <p className={styles.small}>
                 {`Ordered ${when(now, order.placedAt)} · ${STATES[orderState(order, now)]}`}

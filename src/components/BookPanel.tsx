@@ -18,14 +18,14 @@ export const BATCH = brothNeeds
   .map(({ foodId, grams }) => `${weight(grams)} ${foods[foodId].name.toLowerCase()}`)
   .join(" and ");
 
-/** Grandpa's own words, once the stain can be read. */
-export const GRANDPA_SAYS =
+/** What the page says, once the stain can be read. */
+export const PAGE_SAYS =
   "Brown the onions first, slow and dark, before any bone goes in. " +
   "Then lay the bones on top and let them catch a little colour. " +
   "Cold water over the lot, never hot, up to the shoulder of the pot. " +
   "Bring it up, turn it low and let it simmer. Don't hurry it, and don't stir.";
 
-/** Grandpa's handbook: a page with a stain over how it begins, until taught. */
+/** The old cookbook: a page with a stain over how it begins, until taught. */
 export function BookPanel({ game, dispatch }: PanelProps) {
   const kept = useKeptFocus();
   const timeId = useId();
@@ -36,17 +36,17 @@ export function BookPanel({ game, dispatch }: PanelProps) {
 
   return (
     <Sheet
-      title="Grandpa's handbook"
+      title="The old cookbook"
       closeLabel="Close book"
       onClose={() => dispatch({ type: "closePanel" })}
     >
       <div ref={kept} className={styles.page} data-busy={game.work !== null && !secondPage}>
-        <h3 className={styles.heading}>Grandpa&rsquo;s broth</h3>
+        <h3 className={styles.heading}>Sichuan broth</h3>
         <p>{`${BATCH}. Makes ${BROTH_SERVINGS} servings.`}</p>
         <div role="status" className={styles.text}>
           {readable && (
             <>
-              <p>{GRANDPA_SAYS}</p>
+              <p>{PAGE_SAYS}</p>
               <ol className={styles.steps}>
                 {brothSteps.map((step) => (
                   <li key={step}>{STEP_NAMES[step]}</li>
@@ -78,7 +78,7 @@ export function BookPanel({ game, dispatch }: PanelProps) {
             <p id={timeId}>
               {reading
                 ? `Reading it until ${when(game.now, game.work!.until)}.`
-                : "The cook at the market would know too. Call from the desk."}
+                : "Auntie Luo would know too. Call from the desk."}
             </p>
           </>
         )}

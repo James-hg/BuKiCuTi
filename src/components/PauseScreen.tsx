@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { GameSnapshot } from "../game/core/snapshot";
 import type { SaveProblem, Visit } from "../save/keeper";
-import { dollars } from "./format";
+import { yuan } from "./format";
 import { ignoreHeldEnter } from "./keys";
 import styles from "./PauseScreen.module.css";
 import { isFreshPress } from "./Prompt";
@@ -146,7 +146,7 @@ export function PauseScreen({
             {!elsewhere && (
               <>
                 <p>{dayAndTime(game)}</p>
-                <p>{dollars(game.cashCents)}</p>
+                <p>{yuan(game.cashCents)}</p>
                 {longAway && <Return game={game} />}
               </>
             )}

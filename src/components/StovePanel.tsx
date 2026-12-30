@@ -51,8 +51,8 @@ export function StoveSheet({
       <div ref={kept} className={styles.stove} data-busy={game.work !== null}>
         {!taughtBy ? (
           <>
-            <p>Grandpa&rsquo;s pot is here, but you don&rsquo;t know how his broth begins.</p>
-            <p>Read his handbook on the counter, or call the market cook from the desk.</p>
+            <p>The pot is here, but you don&rsquo;t know how the broth begins.</p>
+            <p>Read the old cookbook on the counter, or call Auntie Luo from the desk.</p>
           </>
         ) : learned && !practising ? (
           <BrothOnStove game={game} dispatch={dispatch} />

@@ -9,7 +9,7 @@ function objectsIn(value: unknown): object[] {
 }
 
 describe("suppliers", () => {
-  it("are Harbour Produce and Valley Wholesale, at the trial prices", () => {
+  it("are Riverside Produce and Valley Wholesale, at the trial prices", () => {
     const table = suppliers.map(({ name, quality, leadMinutes, offers }) => ({
       name,
       quality,
@@ -18,7 +18,7 @@ describe("suppliers", () => {
     }));
     expect(table).toEqual([
       {
-        name: "Harbour Produce",
+        name: "Riverside Produce",
         quality: "Fresh",
         leadMinutes: 120,
         offers: [

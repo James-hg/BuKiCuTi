@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { brothSteps } from "../game/content/menu";
 import type { Game } from "../game/core/game";
 import { openAt } from "../game/core/game.fake";
-import { BookPanel, GRANDPA_SAYS } from "./BookPanel";
+import { BookPanel, PAGE_SAYS } from "./BookPanel";
 import { STEP_NAMES } from "./BrothSteps";
 import { ignoreHeldEnter } from "./keys";
 import { draw, finishWork, gameAt, held, words } from "./StovePanel.fake";
@@ -16,12 +16,12 @@ const book = (game: Game) =>
 const listed = (html: string) =>
   [...html.matchAll(/<li>(.*?)<\/li>/g)].map(([, step]) => step);
 
-describe("Grandpa's handbook", () => {
+describe("the old cookbook", () => {
   it("has a stain over how the broth begins until somebody explains it", () => {
     const { html, button } = book(gameAt("book"));
     const text = words(html);
     expect(text).toContain("A brown stain covers how it begins.");
-    expect(text).toContain("The cook at the market would know too.");
+    expect(text).toContain("Auntie Luo would know too.");
     expect(text.toLowerCase()).not.toContain("onions first");
     expect(listed(html)).toEqual([]);
     expect(button(STUDY).props.onKeyDown).toBe(ignoreHeldEnter);
@@ -61,7 +61,7 @@ describe("Grandpa's handbook", () => {
   });
 
   it("says the clue in about 60 words", () => {
-    expect(GRANDPA_SAYS).toContain("before any bone goes in");
-    expect(GRANDPA_SAYS.split(" ").length).toBeLessThan(70);
+    expect(PAGE_SAYS).toContain("before any bone goes in");
+    expect(PAGE_SAYS.split(" ").length).toBeLessThan(70);
   });
 });

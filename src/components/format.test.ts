@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { dollars, duration, timeOfDay, weight, when } from "./format";
+import { yuan, duration, timeOfDay, weight, when } from "./format";
 
 it.each([
-  [0, "$0.00"],
-  [1, "$0.01"],
-  [1400, "$14.00"],
-  [4000, "$40.00"],
-  [200_325, "$2,003.25"],
+  [0, "¥0.00"],
+  [1, "¥0.01"],
+  [1400, "¥14.00"],
+  [4000, "¥40.00"],
+  [200_325, "¥2,003.25"],
 ])("shows %i cents as %s", (cents, text) => {
-  expect(dollars(cents)).toBe(text);
+  expect(yuan(cents)).toBe(text);
 });
 
 it.each([
@@ -47,7 +47,8 @@ it.each([
 });
 
 it("never says minus nothing", () => {
-  expect(dollars(-0)).toBe("$0.00");
+  expect(yuan(-0)).toBe("¥0.00");
+  expect(yuan(-300)).toBe("-¥3.00");
 });
 
 describe("when", () => {

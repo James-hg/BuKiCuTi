@@ -37,7 +37,7 @@ const takeTop = (grams: number): Extract<Command, { type: "take" }> => ({
 });
 
 /** What the starter stock's lots say they are. */
-const origin = (bought: string) => `Harbour Produce, 7:00 AM · ${bought} for $0.00`;
+const origin = (bought: string) => `Riverside Produce, 7:00 AM · ${bought} for ¥0.00`;
 
 /** A lot of mushrooms that can be taken, as the sheet lists it. */
 const row = (left: string, about: string) => [

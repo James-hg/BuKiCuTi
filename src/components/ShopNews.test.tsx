@@ -91,7 +91,7 @@ describe("shopNews", () => {
     must(game, { type: "interact" });
     const meal = heard(game, 15);
     expect(meal).toContainEqual([15, "A guest has finished and wants to pay."]);
-    expect(newsOf(game, () => must(game, { type: "interact" }))).toBe("Paid: +$7.00.");
+    expect(newsOf(game, () => must(game, { type: "interact" }))).toBe("Paid: +¥7.00.");
     // Clearing is the player's own doing.
     expect(newsOf(game, () => must(game, { type: "interact" }))).toBeNull();
   });

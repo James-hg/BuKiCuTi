@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import type { FoodId } from "../game/content/foods";
 import type { GameSnapshot } from "../game/core/snapshot";
 import { orderState } from "../game/trade/orderBook";
-import { dollars, timeOfDay } from "./format";
+import { yuan, timeOfDay } from "./format";
 import { ignoreHeldEnter } from "./keys";
 import { isFreshPress } from "./Prompt";
 import styles from "./StatusBar.module.css";
@@ -120,8 +120,8 @@ export function StatusBar({
       <div className={styles.bar}>
         <p>{dayAndTime(game)}</p>
         <p>
-          {dollars(game.cashCents)}
-          {cash.earned > 0 && <span className={styles.earned}>{` +${dollars(cash.earned)}`}</span>}
+          {yuan(game.cashCents)}
+          {cash.earned > 0 && <span className={styles.earned}>{` +${yuan(cash.earned)}`}</span>}
         </p>
         {/* Always in the page, so that a screen reader hears it fill. */}
         <p className={styles.door} role="status">

@@ -25,7 +25,7 @@ function supplier(details: Omit<Supplier, "offers">, ...offers: Offer[]): Suppli
 // Offer ids differ between suppliers, so a basket only fits the one it was filled at.
 export const suppliers: readonly Supplier[] = Object.freeze([
   supplier(
-    { id: "harbour", name: "Harbour Produce", quality: "Fresh", leadMinutes: 120 },
+    { id: "harbour", name: "Riverside Produce", quality: "Fresh", leadMinutes: 120 },
     { id: "harbour-mushrooms-500g", foodId: "mushrooms", grams: 500, priceCents: 400 },
     { id: "harbour-mushrooms-2kg", foodId: "mushrooms", grams: 2000, priceCents: 1400 },
     { id: "harbour-napa-cabbage-1kg", foodId: "napaCabbage", grams: 1000, priceCents: 300 },
