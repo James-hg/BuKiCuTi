@@ -1,5 +1,7 @@
 import type { FoodId } from "../content/foods";
 import type { BrothStep, PotId } from "../content/menu";
+import type { Welcome } from "../story/shift";
+import type { PageId } from "../story/story";
 import type { Basket } from "../trade/quote";
 import type { Cell, ObjectId } from "../types";
 
@@ -39,6 +41,11 @@ export type Command = Readonly<
   | { type: "sleep" }
   | { type: "helpNextDoor" }
   | { type: "startNextMorning" }
+  // The story
+  | { type: "beginStory"; shopName: string }
+  | { type: "declineStory" }
+  | { type: "chooseWelcome"; welcome: Welcome }
+  | { type: "readPage"; page: PageId }
   | Act
 >;
 

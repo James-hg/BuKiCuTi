@@ -5,6 +5,7 @@ import { suppliers } from "../content/suppliers";
 import { dice } from "../service/dice";
 import { foodBalance } from "../trade/report";
 import { foodIds } from "../trade/alerts";
+import { welcomes } from "../story/shift";
 import type { Command } from "./commands";
 import type { Game } from "./game";
 import { conditionOf } from "../kitchen/food";
@@ -173,9 +174,46 @@ function check(game: Game): void {
   if (Object.values(holds).includes(false)) expect(holds).toEqual({});
 }
 
-it.each([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])("loses nothing in 1200 random moves, seed %i", (seed) => {
+/** Something about the story, right or wrong for the moment. */
+function tell(game: Game, { chance, pick }: Luck): Command {
+  if (game.story.joined === null && chance() < 0.5) return { type: "beginStory", shopName: pick(["", "Two Pots", "x".repeat(25)]) };
+  if (game.story.pages.length && chance() < 0.5) return { type: "readPage", page: game.story.pages[0] };
+  if (game.panel === "sign" && chance() < 0.8) return { type: "chooseWelcome", welcome: pick(welcomes) };
+  return pick<Command>([
+    { type: "beginStory", shopName: pick(["Two Pots", "x".repeat(25)]) },
+    { type: "declineStory" },
+    { type: "chooseWelcome", welcome: pick(welcomes) },
+    { type: "readPage", page: pick(["founding", "waiting"] as const) },
+  ]);
+}
+
+/**
+ * A lunch at which nobody is looked after. Random moves hold too few of them to
+ * take the story far. The broth is a gift: it is not counted in grams.
+ */
+function quietLunch(game: Game) {
+  while (game.work) game.tick(5);
+  game.dispatch({ type: "startNextMorning" });
+  while (!game.day.mayOpen(game.clock.minuteOfDay)) game.tick(5);
+  game.kitchen.stove.load({ ...game.kitchen.stove.save(), servings: 8 });
+  openAt(game, "sign");
+  expect(game.dispatch({ type: "openShop", hours: 2 })).toEqual({ ok: true });
+  while (game.day.inService) game.tick(5);
+}
+
+// The first twelve play without the story, the rest with it.
+const SEEDS = Array.from({ length: 24 }, (_, i) => i + 1);
+
+it.each(SEEDS)("loses nothing in 1200 random moves, seed %i", (seed) => {
   const luck = dice(seed);
+  // Its own dice, so that the runs without a story stay as they were.
+  const tale = seed > 12 ? dice(seed * 101) : null;
   let game = gameInShop(seed);
+  // Every other one of those is an older game, which begins in chapter 2.
+  if (tale && seed % 2) {
+    game.day.practice = false;
+    game.dispatch({ type: "beginStory", shopName: "" });
+  }
   // $40 never fills a shelf, so every other shopkeeper starts with more.
   if (seed % 2) game.cashbook.record({ id: "gift", at: game.clock.now, reason: "opening", cents: 200_000 });
   for (let i = 0; i < 1200; i++) {
@@ -192,6 +230,20 @@ it.each([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])("loses nothing in 1200 random m
     seen.add(`${command.type} ${reply.ok ? "ok" : reply.reason}`);
     if (!reply.ok && JSON.stringify(game.snapshot()) !== before) expect(command).toBe("refused without a change");
     check(game);
+
+    if (tale && (tale.chance() < 0.1 || (game.panel === "sign" && tale.chance() < 0.5))) {
+      const moment = JSON.stringify(game.snapshot());
+      const telling = tell(game, tale);
+      const said = game.dispatch(telling);
+      seen.add(`${telling.type} ${said.ok ? "ok" : said.reason}`);
+      if (!said.ok && JSON.stringify(game.snapshot()) !== moment) expect(telling).toBe("refused without a change");
+      check(game);
+    }
+    if (tale && tale.chance() < 0.006) {
+      quietLunch(game);
+      check(game);
+    }
+    if (tale) seen.add(`chapter ${game.story.chapter}`).add(`welcome ${game.story.welcome}`);
 
     if (luck.chance() < 0.02) {
       // Saved and read back, the game is the same, and goes on the same.
@@ -218,5 +270,8 @@ it("came across every result worth meeting", () => {
     "makeTray ok", "makeTray missingFood", "takeOrder ok", "turnAway ok",
     "Heat the pot ok", "Lift the pot ok", "Serve ok", "Take payment ok", "Clear the table ok", "Wash up ok",
     "openShop ok", "openShop noBroth", "closeShop ok", "sleep ok", "helpNextDoor ok", "startNextMorning ok",
+    "beginStory ok", "beginStory notNow", "beginStory badAmount", "declineStory ok", "declineStory notNow",
+    "chooseWelcome ok", "chooseWelcome notNow", "readPage ok", "readPage notFound",
+    "chapter 1", "chapter 2", "chapter 3", "welcome tea", "welcome smallMenu",
   ]) expect([...seen]).toContain(wanted);
 });

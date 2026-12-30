@@ -16,6 +16,7 @@ import {
   TRAYS_AT_ONCE,
   WASH_TIME,
 } from "../content/service";
+import { SHOP_NAME_LENGTH } from "../content/story";
 import { suppliers } from "../content/suppliers";
 import { COLDEST_C, Fridge, WARMEST_C } from "../kitchen/fridge";
 import { Kitchen } from "../kitchen/kitchen";
@@ -27,6 +28,8 @@ import { Day } from "../service/day";
 import { drawVisits, Guests, guestState, patienceEnds, practiceVisits } from "../service/guests";
 import { costOf, makeResult } from "../service/result";
 import { isStuck } from "../service/stuck";
+import { welcomes, type Welcome } from "../story/shift";
+import { shopNameLength, Story, type PageId } from "../story/story";
 import { Alerts, comingOf, foodIds, isFoodId, isLevel, stockOf, usedByFood, type Grams } from "../trade/alerts";
 import { Cashbook } from "../trade/cashbook";
 import { unpack } from "../trade/delivery";
@@ -48,6 +51,8 @@ const ARRIVAL = {
 /** A morning this young is still as good as new. */
 const FRESH_MORNING = 30;
 const DAY_MINUTES = 24 * 60;
+/** Said by the player, not done by the shopkeeper, so work does not hold them up. */
+const STORY_COMMANDS: readonly Command["type"][] = ["beginStory", "declineStory", "readPage"];
 
 /** One whole game. The screen sends it commands and draws its snapshots. */
 export class Game {
@@ -69,6 +74,7 @@ export class Game {
   );
   readonly guests = new Guests();
   readonly alerts = new Alerts();
+  readonly story = new Story();
   /** What had been cooked or eaten of each food when the day began. */
   usedBefore: Grams = {};
   readonly day = new Day(STARTING_MINUTE);
@@ -145,6 +151,7 @@ export class Game {
         stuck: this.stuck,
       },
       result: makeResult(guests, cashbook, kitchen, day),
+      story: { ...this.story.data(), mayChoose: this.mayChooseWelcome },
       orders: orderBook.orders,
       report: makeReport(orderBook, cashbook, kitchen, shopkeeper),
       stock: this.stockView(),
@@ -181,7 +188,7 @@ export class Game {
   private carryOut(command: Command): Reply {
     if (this.destination && command.type !== "arrive") return refuse("notNow");
     // A sheet can be put away meanwhile, or it would shut on the screen alone.
-    if (this.work && command.type !== "closePanel") return refuse("busy");
+    if (this.work && command.type !== "closePanel" && !STORY_COMMANDS.includes(command.type)) return refuse("busy");
     switch (command.type) {
       case "walk":
         return this.walkTo(command.goal);
@@ -249,6 +256,14 @@ export class Game {
         return this.helpNextDoor();
       case "startNextMorning":
         return this.startNextMorning();
+      case "beginStory":
+        return this.beginStory(command.shopName);
+      case "declineStory":
+        return this.declineStory();
+      case "chooseWelcome":
+        return this.chooseWelcome(command.welcome);
+      case "readPage":
+        return this.readPage(command.page);
     }
   }
 
@@ -418,7 +433,7 @@ export class Game {
     return done;
   }
 
-  /** Reads Grandpa's shelf count, or asks Harbour Produce from the telephone on the desk. */
+  /** Reads the shelf count in the book, or asks the supplier from the telephone on the desk. */
   private studyStock(): Reply {
     const { alerts } = this;
     const teacher = this.panel === "book" ? "book" : this.panel === "orders" ? "supplier" : null;
@@ -437,7 +452,7 @@ export class Game {
 
   // Cooking
 
-  /** Reads the handbook, or asks the market cook from the telephone on the desk. */
+  /** Reads the cookbook, or asks the neighbour from the telephone on the desk. */
   private study(): Reply {
     const { recipe } = this.kitchen;
     const teacher = this.panel === "book" ? "book" : this.panel === "orders" ? "cook" : null;
@@ -617,7 +632,8 @@ export class Game {
     day.open(clock.now, clock.minuteOfDay, hours);
     guests.list = day.practice
       ? practiceVisits(clock.day, clock.now)
-      : drawVisits(seed, clock.day, clock.now, day.closesAt!);
+      : drawVisits(seed, clock.day, clock.now, day.closesAt!, this.story.visitRules(day.practice));
+    this.story.lunchOpened(clock.now);
     return done;
   }
 
@@ -631,7 +647,16 @@ export class Game {
   private stopService(): void {
     const { day, guests, clock } = this;
     guests.stopComing(clock.now);
-    day.phase = guests.present(clock.now).length ? "closing" : "closed";
+    this.story.doorShut(clock.now);
+    if (guests.present(clock.now).length) day.phase = "closing";
+    else this.endLunch();
+  }
+
+  /** The one way a lunch ends, while its guests are still on the list. */
+  private endLunch(): void {
+    const { story, guests, clock, day } = this;
+    story.lunchEnded(this.shopDay, guests.list, clock.now, day.closesAt!, day.practice);
+    day.phase = "closed";
   }
 
   private sleep(): Reply {
@@ -654,7 +679,7 @@ export class Game {
     this.shutPanel();
     if (day.inService) {
       guests.sendHome(clock.now);
-      day.phase = "closed";
+      this.endLunch();
     }
     const morning = clock.next(MORNING);
     orderBook.holdUntil(morning, clock.now);
@@ -686,6 +711,46 @@ export class Game {
     return done;
   }
 
+  // The story
+
+  /** The day of the shop, which runs from one 7 AM to the next. */
+  private get shopDay(): number {
+    return this.daysOver + 1;
+  }
+
+  private beginStory(shopName: string): Reply {
+    const { story, day } = this;
+    if (story.joined) return refuse("notNow");
+    if (shopNameLength(shopName.trim()) > SHOP_NAME_LENGTH) return refuse("badAmount");
+    // The practice lunch is behind them from the moment it closes.
+    const practised = !day.practice || (day.phase === "closed" && day.closesAt !== null);
+    story.begin(shopName, this.shopDay, practised);
+    return done;
+  }
+
+  private declineStory(): Reply {
+    if (this.story.joined !== null) return refuse("notNow");
+    this.story.decline();
+    return done;
+  }
+
+  private get mayChooseWelcome(): boolean {
+    return this.story.lineSince !== null && !this.day.inService;
+  }
+
+  private chooseWelcome(welcome: Welcome): Reply {
+    if (this.panel !== "sign" || !this.mayChooseWelcome) return refuse("notNow");
+    if (!welcomes.includes(welcome)) return refuse("notFound");
+    this.story.choose(welcome);
+    return done;
+  }
+
+  private readPage(page: PageId): Reply {
+    if (!this.story.pages.includes(page)) return refuse("notFound");
+    this.story.turnPage(page);
+    return done;
+  }
+
   // Time
 
   private walk(seconds: number): void {
@@ -714,7 +779,7 @@ export class Game {
     if (this.work && now >= this.work.until) this.work = null;
     guests.passMinute(now);
     if (day.phase === "open" && now >= day.closesAt!) this.stopService();
-    else if (day.phase === "closing" && !guests.present(now).length) day.phase = "closed";
+    else if (day.phase === "closing" && !guests.present(now).length) this.endLunch();
     if (clock.minuteOfDay === MORNING) this.beginDay();
   }
 
@@ -722,10 +787,12 @@ export class Game {
     const { guests, kitchen, clock, day } = this;
     // Only if somebody was kept all night.
     guests.sendHome(clock.now);
+    if (day.inService) this.endLunch();
     guests.list = [];
     kitchen.stove.pourAway();
     day.begin(clock.now, costOf(kitchen.used.contents), kitchen.bin.grams);
     this.usedBefore = usedByFood(kitchen);
+    this.story.morningBegan(this.shopDay);
   }
 }
 
