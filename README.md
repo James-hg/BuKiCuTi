@@ -48,10 +48,11 @@ Then open `http://localhost:3000/`. `npm ci` may warn about ESLint peer dependen
 | `npm run lint` | ESLint |
 | `npm run typecheck` | Generates Next.js route types, then checks types with `tsc` |
 | `npm run test` | Vitest tests |
-| `npm run play` | Builds the game, then a script orders and stores food in headless Chrome and checks that it all adds up. Stop `npm run dev` first |
+| `npm run play` | Builds the game, then a script plays the first day in headless Chrome up to the second morning, reloading along the way, and checks that it all adds up. It takes about 6 minutes. Stop `npm run dev` first |
+| `npm run play:stock` | The shorter run: orders and stores food and checks the stock report |
 | `npm run art` | Redraws the pictures in `public/art` with Chrome, overwriting them. Only needed after changing the art |
 
-`play` and `art` need Google Chrome. If it is not in its usual place, set `CHROME_PATH`.
+`play`, `play:stock` and `art` need Google Chrome. If it is not in its usual place, set `CHROME_PATH`.
 
 ## How the code is laid out
 

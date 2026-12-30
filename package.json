@@ -12,7 +12,8 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "art": "node tools/art/render.mjs",
-    "play": "node tools/play/sprint2.mjs"
+    "play": "node tools/play/day.mjs",
+    "play:stock": "node tools/play/sprint2.mjs"
   },
   "dependencies": {
     "next": "16.5.3",
