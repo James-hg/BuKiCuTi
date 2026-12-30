@@ -17,18 +17,19 @@ const cheapest = ({ foodId }: Need, grams: number): number =>
 
 /**
  * Whether the player can neither cook the simplest pot nor buy what is missing
- * for it, orders on their way included.
+ * for it, orders on their way included. With `hasBroth` only the food on the tray counts.
  */
 export function isStuck(
   loose: readonly Portion[],
   trays: readonly Tray[],
   orders: readonly Order[],
   cashCents: number,
+  hasBroth: boolean,
 ): boolean {
   const usable = loose.filter((each) => conditionOf(each) !== "Spoiled");
   const coming = orders.filter(({ receivedAt }) => receivedAt === null).flatMap(({ lines }) => lines);
   const hasTray = trays.some((tray) => trayCondition(tray) !== "Spoiled");
-  const needs: Need[] = [...brothNeeds, ...(hasTray ? [] : menu.garden.needs)];
+  const needs: Need[] = [...(hasBroth ? [] : brothNeeds), ...(hasTray ? [] : menu.garden.needs)];
   const cost = needs.reduce((sum, need) => {
     const here = usable.filter(({ lot }) => lot.foodId === need.foodId);
     const onTheWay = coming.filter(({ foodId }) => foodId === need.foodId);

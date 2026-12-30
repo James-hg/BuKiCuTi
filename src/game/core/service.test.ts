@@ -587,4 +587,15 @@ describe("a player with nothing left", () => {
     stock(game, { napaCabbage: 250 });
     expect(game.snapshot().shop.stuck).toBe(false);
   });
+
+  it("is not stuck with broth on the stove, until the day is over", () => {
+    const game = gameInShop();
+    game.cashbook.record({ id: "lost", at: 420, reason: "opening", cents: -4000 });
+    game.kitchen.stove.servings = 1;
+    expect(game.snapshot().shop.stuck).toBe(true); // nothing to put in the pot
+    stock(game, { napaCabbage: 250 });
+    expect(game.snapshot().shop.stuck).toBe(false);
+    game.day.phase = "closed";
+    expect(game.snapshot().shop.stuck).toBe(true);
+  });
 });
