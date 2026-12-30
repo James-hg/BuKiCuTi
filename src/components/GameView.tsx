@@ -9,6 +9,7 @@ import {
   type ComponentType,
 } from "react";
 import { createPortal } from "react-dom";
+import { serviceSpots } from "@/game/content/scenes";
 import { refuse } from "@/game/core/commands";
 import type { Panel } from "@/game/core/snapshot";
 import { mountGame } from "@/game/renderer/mount";
@@ -24,10 +25,13 @@ import { IslandPanel } from "./IslandPanel";
 import { OrderPanel } from "./OrderPanel";
 import { PauseScreen } from "./PauseScreen";
 import type { Dispatch, PanelProps } from "./panels";
-import { Prompt } from "./Prompt";
+import { isActivation, Prompt } from "./Prompt";
+import { ShopNews, useShopNews } from "./ShopNews";
+import { idleWords, refusalWords, stoveNote } from "./ShopNews.words";
 import { SignPanel } from "./SignPanel";
 import { DoorNews, StatusBar } from "./StatusBar";
 import { StovePanel } from "./StovePanel";
+import { Tickets } from "./Tickets";
 import { NO_UI, nextUi } from "./uiState";
 import { WorkNote } from "./WorkNote";
 
@@ -59,6 +63,7 @@ export function GameView() {
   /** For the pause screen: how long the player was away, and trouble with the save. */
   const [visit, setVisit] = useState(FIRST_VISIT);
   const [{ ui, takeFocus }, update] = useReducer(nextUi, NO_UI);
+  const { news, say } = useShopNews(ui);
   const gameRef = useRef<ReturnType<typeof mountGame> | null>(null);
   const keeperRef = useRef<Keeper | null>(null);
   /** The open sheet's dialog. */
@@ -106,10 +111,30 @@ export function GameView() {
   const activate = useCallback(
     (focused: boolean) => {
       update({ type: "used", focused });
-      dispatch({ type: "interact" });
+      const reply = dispatch({ type: "interact" });
+      // The stove opens its sheet when it cannot heat the tray in hand.
+      const why = !reply.ok
+        ? refusalWords(reply.reason, ui)
+        : ui?.prompt?.label === serviceSpots.stove.label
+          ? stoveNote(ui)
+          : null;
+      if (why) say(why);
     },
-    [dispatch],
+    [dispatch, say, ui],
   );
+
+  /** The game, while there is no prompt for E to act on. */
+  const idle = ui && !ui.prompt && !ui.panel && !ui.work && !paused ? ui : null;
+  useEffect(() => {
+    if (!idle) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!isActivation(event)) return;
+      const why = idleWords(idle, gameRef.current?.siteInReach() ?? null);
+      if (why) say(why);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [idle, say]);
 
   const retry = () => {
     setError(null);
@@ -165,8 +190,10 @@ export function GameView() {
       {ui && (
         <div className={styles.corner}>
           <StatusBar game={ui} onPause={pause} />
+          <Tickets game={ui} />
           <CarriedItem game={ui} />
           {!sheet && <WorkNote game={ui} />}
+          {!sheet && <ShopNews news={news} />}
         </div>
       )}
       {ui && OpenPanel && (
@@ -178,6 +205,7 @@ export function GameView() {
           inside it. The order sheet says its own. */}
       {ui?.panel && ui.panel !== "orders" && sheet &&
         createPortal(<DoorNews game={ui} />, sheet)}
+      {ui?.panel && sheet && createPortal(<ShopNews news={news} onSheet />, sheet)}
       {/* Just above the buttons at the foot of the sheet, moving nothing. */}
       {ui?.panel && sheet &&
         createPortal(<WorkNote game={ui} onSheet />, sheet.querySelector("footer")!)}

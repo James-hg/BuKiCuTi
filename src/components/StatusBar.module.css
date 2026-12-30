@@ -22,6 +22,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Money just earned, beside the cash. */
+.earned {
+  color: var(--terracotta);
+}
+
 /* The one thing here that takes clicks. */
 .pause {
   flex: none;

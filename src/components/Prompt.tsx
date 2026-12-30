@@ -13,6 +13,14 @@ export function isFreshPress(event: KeyboardEvent, letter: string): boolean {
   return !target?.closest?.(FORM_FIELD);
 }
 
+/**
+ * Whether a click on the prompt should act. Not the second of a double click,
+ * and not one whose press began while the prompt said something else: `began`
+ * is what it said then, or null if unknown.
+ */
+export const isMeant = (detail: number, began: string | null, label: string): boolean =>
+  detail < 2 && (began === null || began === label);
+
 /** A fresh press of E, which does what the prompt says. */
 export const isActivation = (event: KeyboardEvent): boolean => isFreshPress(event, "e");
 
@@ -31,6 +39,11 @@ export function Prompt({
   onActivate: (focused: boolean) => void;
 }) {
   const buttonRef = useRef<HTMLButtonElement>(null);
+  /** What the button said as the press now on it began. */
+  const began = useRef<string | null>(null);
+  const begin = () => {
+    began.current = site.label;
+  };
 
   useEffect(() => {
     if (takeFocus) buttonRef.current?.focus();
@@ -52,9 +65,18 @@ export function Prompt({
       type="button"
       className={styles.button}
       aria-keyshortcuts="E"
+      onPointerDown={begin}
       // Safari does not focus a button it clicks, so ask rather than assume.
-      onClick={(event) => onActivate(document.activeElement === event.currentTarget)}
-      onKeyDown={ignoreHeldEnter}
+      onClick={(event) => {
+        const meant = isMeant(event.detail, began.current, site.label);
+        began.current = null;
+        if (meant) onActivate(document.activeElement === event.currentTarget);
+      }}
+      onKeyDown={(event) => {
+        ignoreHeldEnter(event);
+        // Space clicks only as it is let go.
+        if (!event.repeat && (event.key === "Enter" || event.key === " ")) begin();
+      }}
     >
       <span>{site.label}</span>
       <kbd className={styles.key} aria-hidden="true">

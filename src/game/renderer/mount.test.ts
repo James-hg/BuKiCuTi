@@ -4,10 +4,14 @@ import type { Command } from "../core/commands";
 import { Game } from "../core/game";
 import { gameInShop, openAt } from "../core/game.fake";
 import { loadGame, saveGame } from "../core/save";
-import type { GameSnapshot } from "../core/snapshot";
+import type { GameSnapshot, GuestView } from "../core/snapshot";
 import type { Keeper, Opened, Visit } from "../../save/keeper";
-import type { ObjectId } from "../types";
-import { crateHasBoxes, mountGame, pauseSwitch, publisher } from "./mount";
+import { guestPlaces } from "../content/scenes";
+import { guestState } from "../service/guests";
+import type { ObjectId, Point } from "../types";
+import { cellCenter } from "../world/grid";
+import { crateHasBoxes, guestStands, mountGame, pauseSwitch, publisher, tableState } from "./mount";
+import { project } from "./projection";
 
 // Everything but the drawing to a screen is real: the game, the art's layout, the
 // camera and the input. Only Pixi's Application and the image loading are faked.
@@ -636,6 +640,182 @@ describe("the outline round a spot", () => {
     expect(outlines()).toBe(1);
     must({ type: "interact" });
     expect(outlines()).toBe(0);
+    game.dispose();
+  });
+});
+
+describe("where a guest is drawn", () => {
+  const guest = (fields: Partial<GuestView>): GuestView => ({
+    id: "guest-1-1", look: 0, state: "atDoor", place: 0, words: "", ticket: null,
+    patienceEnds: null, ...fields,
+  });
+
+  it("stands those in line at their places, first and second", () => {
+    expect(guestStands(guest({ place: 0 }))).toEqual({ at: cellCenter(guestPlaces.waiting[0]), seated: false });
+    expect(guestStands(guest({ place: 1, state: "ordered" }))).toEqual({
+      at: cellCenter(guestPlaces.waiting[1]),
+      seated: false,
+    });
+  });
+
+  it("stands one on the way to the table beside the stool, and then sits them on it", () => {
+    expect(guestStands(guest({ place: null, state: "sittingDown" }))).toEqual({
+      at: cellCenter(guestPlaces.besideSeat),
+      seated: false,
+    });
+    for (const state of ["seated", "eating", "done"] as const) {
+      expect(guestStands(guest({ place: null, state }))).toEqual({ at: guestPlaces.seat, seated: true });
+    }
+  });
+
+  it.each([
+    ["bare", [], false],
+    ["bare", ["atDoor", "seated"], false],
+    ["laid", ["eating"], false],
+    ["laid", ["done", "ordered"], false],
+    ["dirty", [], true],
+    ["dirty", ["ordered"], true],
+  ] as const)("shows the table %s with %j, dirty: %s", (table, states, tableDirty) => {
+    const guests = states.map((state) => guest({ state }));
+    expect(tableState({ ...new Game().snapshot(), guests, tableDirty })).toBe(table);
+  });
+});
+
+describe("the guests in the shop", () => {
+  const must = (game: Game, command: Command) =>
+    expect(game.dispatch(command)).toEqual({ ok: true });
+
+  /** A practice day just opened, with broth and a Garden tray in hand. */
+  function open(): Game {
+    const game = gameInShop();
+    game.kitchen.stove.servings = 8;
+    game.shopkeeper.trays = [{ id: "tray-1", potId: "garden", portions: [] }];
+    openAt(game, "sign");
+    must(game, { type: "openShop", hours: 2 });
+    must(game, { type: "closePanel" });
+    return game;
+  }
+
+  /** Lets the game's minutes pass, without the screen, until `test` holds. */
+  function until(game: Game, test: () => boolean): void {
+    for (let i = 0; i < 500 && !test(); i++) game.tick(2);
+    expect(test()).toBe(true);
+  }
+
+  const stateOf = (game: Game, i: number) => guestState(game.guests.list[i], game.clock.now);
+
+  async function watched() {
+    const opened = open();
+    const screen = await mounted(keeperOf({ game: opened }));
+    /** Puts a change made straight to the game on the screen. */
+    const show = () => {
+      opened.changes += 1;
+      screen.run(0.02);
+    };
+    const figure = (i: number) => screen.world().getChildByLabel(`guest-1-${i}`, true) as Container | null;
+    /** Which of the guest's two pictures shows, and where their feet are. */
+    const drawn = (i: number) => {
+      const art = figure(i)!;
+      const pose = art.children.find(({ visible }) => visible)!.label;
+      return [pose, art.x, art.y];
+    };
+    const at = (world: Point) => {
+      const { x, y } = project(world);
+      return [x, y];
+    };
+    /** The one of three pictures that shows. */
+    const picture = (piece: string, of: number) => {
+      const art = screen.world().getChildByLabel(piece, true)!;
+      expect(art.children).toHaveLength(of);
+      return art.children.findIndex(({ visible }) => visible);
+    };
+    /** Taps `up` px above a world point. */
+    const tapAbove = (point: Point, up: number) => {
+      const { x, y, scale } = screen.world();
+      const px = project(point);
+      screen.tap(x + px.x * scale.x, y + (px.y - up) * scale.x);
+      for (let i = 0; i < 60; i++) screen.run(0.1);
+    };
+    return { ...screen, opened, show, figure, drawn, at, picture, tapAbove };
+  }
+
+  it("draws one picture for each, where they are, and none once they have gone", async () => {
+    const { game, opened, show, figure, drawn, at, world } = await watched();
+    expect(figure(1)).toBeNull();
+    until(opened, () => stateOf(opened, 0) === "atDoor");
+    // The first has a ticket and no table yet, so the second waits behind.
+    opened.guests.tableDirty = true;
+    opened.guests.takeOrder(opened.guests.list[0], "garden", opened.clock.now);
+    until(opened, () => stateOf(opened, 1) === "atDoor");
+    show();
+    expect(drawn(1)).toEqual(["standing", ...at(cellCenter(guestPlaces.waiting[0]))]);
+    expect(drawn(2)).toEqual(["standing", ...at(cellCenter(guestPlaces.waiting[1]))]);
+    opened.guests.clearTable(opened.clock.now);
+    show();
+    expect(drawn(1)).toEqual(["standing", ...at(cellCenter(guestPlaces.besideSeat))]);
+    expect(drawn(2)).toEqual(["standing", ...at(cellCenter(guestPlaces.waiting[0]))]);
+    until(opened, () => stateOf(opened, 0) === "seated");
+    show();
+    expect(drawn(1)).toEqual(["seated", ...at(guestPlaces.seat)]);
+    expect(world().getChildrenByLabel(/^guest-1-\d+$/, true)).toHaveLength(2);
+    opened.guests.sendHome(opened.clock.now);
+    show();
+    expect([figure(1), figure(2)]).toEqual([null, null]);
+    game.dispose();
+  });
+
+  it("lays the table, leaves it dirty and turns the sign with the snapshot", async () => {
+    const { game, opened, show, picture } = await watched();
+    const [table, sign] = [() => picture("table", 3), () => picture("sign", 2)];
+    expect([table(), sign()]).toEqual([0, 1]);
+    until(opened, () => stateOf(opened, 0) === "atDoor");
+    opened.guests.takeOrder(opened.guests.list[0], "garden", opened.clock.now);
+    show();
+    // Seated and waiting: nothing is on the table yet.
+    expect(table()).toBe(0);
+    until(opened, () => stateOf(opened, 0) === "seated");
+    opened.guests.serve(opened.guests.list[0], opened.clock.now);
+    show();
+    expect(table()).toBe(1);
+    opened.guests.leave(opened.guests.list[0], "paid", opened.clock.now);
+    show();
+    expect(table()).toBe(2);
+    opened.day.phase = "closing";
+    show();
+    expect(sign()).toBe(0);
+    game.dispose();
+  });
+
+  it("outlines whoever E would ask, and takes a tap on the guest waiting", async () => {
+    const { game, opened, show, world, at, tapAbove } = await watched();
+    const outline = () =>
+      world()
+        .getChildrenByLabel("outline", true)
+        .filter(({ visible }) => visible)
+        .map(({ parent }) => [parent!.x, parent!.y]);
+    until(opened, () => stateOf(opened, 0) === "atDoor");
+    show();
+    tapAbove(cellCenter(guestPlaces.waiting[0]), 45);
+    expect(game.siteInReach()).toBe("guests");
+    expect(outline()).toEqual([at(cellCenter(guestPlaces.waiting[0]))]);
+    // The second in line, once the first has a ticket and no table yet.
+    opened.guests.tableDirty = true;
+    opened.guests.takeOrder(opened.guests.list[0], "garden", opened.clock.now);
+    until(opened, () => stateOf(opened, 1) === "atDoor");
+    show();
+    expect(outline()).toEqual([at(cellCenter(guestPlaces.waiting[1]))]);
+    game.dispose();
+  });
+
+  it("takes a tap on the guest at the table as one on the table", async () => {
+    const { game, opened, show, tapAbove } = await watched();
+    until(opened, () => stateOf(opened, 0) === "atDoor");
+    opened.guests.takeOrder(opened.guests.list[0], "garden", opened.clock.now);
+    until(opened, () => stateOf(opened, 0) === "seated");
+    show();
+    // Their head, above the table's own shape.
+    tapAbove(guestPlaces.seat, 50);
+    expect(game.siteInReach()).toBe("table");
     game.dispose();
   });
 });

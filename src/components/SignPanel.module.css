@@ -1,0 +1,40 @@
+/* What is on the door sign's sheet. */
+
+.sign {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 16px;
+}
+
+.turn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 2px solid var(--pine);
+  border-radius: 6px;
+  background: var(--pine);
+  color: var(--paper);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.name {
+  font-weight: 600;
+}
+
+.turn[aria-disabled="true"] {
+  border-style: dashed;
+  background: transparent;
+  color: var(--pine);
+  cursor: default;
+}
+
+.turn:focus-visible {
+  outline: 3px solid var(--terracotta);
+  outline-offset: 2px;
+}
