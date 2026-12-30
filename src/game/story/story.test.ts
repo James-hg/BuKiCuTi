@@ -90,7 +90,7 @@ describe("beginning", () => {
     const game = gameInShop(5);
     expect(story(game)).toEqual({
       joined: null,
-      shopName: "Corner Hotpot",
+      shopName: "Old Lane Hotpot",
       chapter: 1,
       lineSince: null,
       welcome: "asItIs",
@@ -109,8 +109,8 @@ describe("beginning", () => {
 
   it.each([
     ["  Two Pots  ", "Two Pots"],
-    ["", "Corner Hotpot"],
-    ["   ", "Corner Hotpot"],
+    ["", "Old Lane Hotpot"],
+    ["   ", "Old Lane Hotpot"],
     ["x".repeat(24), "x".repeat(24)],
     [`  ${"🍲".repeat(24)}  `, "🍲".repeat(24)],
   ])("names the shop %j", (shopName, name) => {
@@ -210,6 +210,21 @@ describe("a lunch is recorded", () => {
     serveUntilClosed(game);
     expect(game.clock.now).toBeGreaterThan(shut + 10);
     expect(story(game).shifts).toMatchObject([{ minutes: shut - opened, came: 1, paid: 1 }]);
+  });
+
+  it("when closed early and reloaded before the last guest has gone", () => {
+    const game = joined();
+    open(game, 2);
+    until(game, () => game.guests.toAsk(game.clock.now) !== undefined);
+    const first = game.guests.toAsk(game.clock.now)!;
+    game.guests.takeOrder(first, first.wants, game.clock.now);
+    openAt(game, "sign");
+    must(game, { type: "closeShop" });
+    expect(game.day.phase).toBe("closing");
+    const again = reload(game);
+    for (const each of [game, again]) until(each, () => !each.day.inService);
+    expect(story(game).shifts).toHaveLength(1);
+    expect(story(again).shifts).toEqual(story(game).shifts);
   });
 
   it("when closed early with nobody there", () => {
