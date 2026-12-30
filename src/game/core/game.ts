@@ -1,3 +1,4 @@
+import type { FoodId } from "../content/foods";
 import { brothNeeds, isPotId, menu, type BrothStep, type PotId } from "../content/menu";
 import { FRIDGE_C, SHELF_LIMIT_GRAMS, STARTING_CASH_CENTS, STARTING_MINUTE } from "../content/newGame";
 import { shop, street } from "../content/scenes";
@@ -9,6 +10,7 @@ import {
   MORNING,
   PRACTICE_TIME,
   SHORT_LUNCH_HOURS,
+  STOCK_STUDY_TIME,
   STUDY_TIME,
   TRAY_TIME,
   TRAYS_AT_ONCE,
@@ -25,6 +27,7 @@ import { Day } from "../service/day";
 import { drawVisits, Guests, guestState, patienceEnds, practiceVisits } from "../service/guests";
 import { costOf, makeResult } from "../service/result";
 import { isStuck } from "../service/stuck";
+import { Alerts, comingOf, foodIds, isFoodId, isLevel, stockOf, usedByFood, type Grams } from "../trade/alerts";
 import { Cashbook } from "../trade/cashbook";
 import { unpack } from "../trade/delivery";
 import { OrderBook } from "../trade/orderBook";
@@ -44,6 +47,7 @@ const ARRIVAL = {
 };
 /** A morning this young is still as good as new. */
 const FRESH_MORNING = 30;
+const DAY_MINUTES = 24 * 60;
 
 /** One whole game. The screen sends it commands and draws its snapshots. */
 export class Game {
@@ -64,6 +68,9 @@ export class Game {
     new Storage("bin", "Bin"),
   );
   readonly guests = new Guests();
+  readonly alerts = new Alerts();
+  /** What had been cooked or eaten of each food when the day began. */
+  usedBefore: Grams = {};
   readonly day = new Day(STARTING_MINUTE);
   panel: Panel | null = null;
   /** Where the door being walked through leads. Time stands still meanwhile. */
@@ -140,7 +147,35 @@ export class Game {
       result: makeResult(guests, cashbook, kitchen, day),
       orders: orderBook.orders,
       report: makeReport(orderBook, cashbook, kitchen, shopkeeper),
+      stock: this.stockView(),
     };
+  }
+
+  private stockView(): GameSnapshot["stock"] {
+    const { alerts, kitchen, shopkeeper, orderBook } = this;
+    const { daysOver } = this;
+    return {
+      taughtBy: alerts.taughtBy,
+      mayStudy: !alerts.taughtBy && daysOver > 0,
+      foods: foodIds.map((foodId) => {
+        const grams = stockOf(foodId, kitchen, shopkeeper.hands);
+        const comingGrams = comingOf(foodId, orderBook.orders);
+        const level = alerts.levels[foodId] ?? null;
+        return {
+          foodId,
+          grams,
+          comingGrams,
+          usedPerDay: daysOver ? Math.round((this.usedBefore[foodId] ?? 0) / daysOver) : 0,
+          level,
+          low: level !== null && grams + comingGrams <= level,
+        };
+      }),
+    };
+  }
+
+  /** Mornings that have gone by, so 0 on the first day. */
+  private get daysOver(): number {
+    return Math.floor(this.day.startedAt / DAY_MINUTES);
   }
 
   private carryOut(command: Command): Reply {
@@ -176,6 +211,10 @@ export class Game {
         return this.waitForDelivery();
       case "receiveOrder":
         return this.receiveOrder(command.orderId);
+      case "studyStock":
+        return this.studyStock();
+      case "setAlert":
+        return this.setAlert(command.foodId, command.grams);
       case "study":
         return this.study();
       case "practise":
@@ -376,6 +415,23 @@ export class Game {
     const supplier = suppliers.find(({ id }) => id === order.supplierId)!;
     for (const portion of unpack(order, supplier, now)) this.kitchen.crate.add(portion);
     this.orderBook.markReceived(order, now);
+    return done;
+  }
+
+  /** Reads Grandpa's shelf count, or asks Harbour Produce from the telephone on the desk. */
+  private studyStock(): Reply {
+    const { alerts } = this;
+    const teacher = this.panel === "book" ? "book" : this.panel === "orders" ? "supplier" : null;
+    if (!teacher || alerts.taughtBy || !this.daysOver) return refuse("notNow");
+    alerts.taughtBy = teacher;
+    return this.workOn("studyStock", STOCK_STUDY_TIME);
+  }
+
+  private setAlert(foodId: FoodId, grams: number | null): Reply {
+    if (this.panel !== "orders" || !this.alerts.taughtBy) return refuse("notNow");
+    if (!isFoodId(foodId)) return refuse("notFound");
+    if (grams !== null && !isLevel(grams)) return refuse("badAmount");
+    this.alerts.set(foodId, grams);
     return done;
   }
 
@@ -669,6 +725,7 @@ export class Game {
     guests.list = [];
     kitchen.stove.pourAway();
     day.begin(clock.now, costOf(kitchen.used.contents), kitchen.bin.grams);
+    this.usedBefore = usedByFood(kitchen);
   }
 }
 

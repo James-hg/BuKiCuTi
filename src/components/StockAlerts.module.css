@@ -1,0 +1,89 @@
+/* The low stock alerts on the order sheet. */
+
+.heading {
+  margin-top: 16px;
+  padding-bottom: 4px;
+  border-bottom: 1px dashed rgb(22 60 52 / 45%);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.foods {
+  list-style: none;
+}
+
+.food {
+  padding-top: 12px;
+}
+
+.name {
+  font-weight: 600;
+}
+
+.low {
+  color: var(--terracotta);
+}
+
+.figures {
+  font-size: 0.875rem;
+}
+
+.level {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 0;
+}
+
+.warn {
+  margin-right: 8px;
+  font-size: 0.875rem;
+}
+
+.count {
+  min-width: 4.5em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.step,
+.word {
+  min-width: 44px;
+  min-height: 44px;
+  border: 2px solid var(--pine);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--pine);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.step {
+  font-size: 1.25rem;
+}
+
+/* A row of their own, so they never wrap apart. */
+.words {
+  display: flex;
+  flex-basis: 100%;
+  gap: 8px;
+}
+
+.word {
+  padding: 0 10px;
+}
+
+.step[aria-disabled="true"],
+.word[aria-disabled="true"] {
+  border-color: rgb(22 60 52 / 30%);
+  color: rgb(22 60 52 / 35%);
+  cursor: default;
+}
+
+.step:focus-visible,
+.word:focus-visible {
+  outline: 3px solid var(--terracotta);
+  outline-offset: 2px;
+}

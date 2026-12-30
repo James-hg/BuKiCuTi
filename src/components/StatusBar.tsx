@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { FoodId } from "../game/content/foods";
 import type { GameSnapshot } from "../game/core/snapshot";
 import { orderState } from "../game/trade/orderBook";
 import { dollars, timeOfDay } from "./format";
@@ -32,6 +33,52 @@ export const arrivalNews = (before: number, after: number): string =>
 const atDoor = ({ orders, now }: GameSnapshot) =>
   orders.filter((order) => orderState(order, now) === "atDoor").length;
 
+/** Short enough for one line. */
+const SHORT_NAMES: Readonly<Record<FoodId, string>> = {
+  mushrooms: "mushrooms",
+  napaCabbage: "cabbage",
+  beef: "beef",
+  onions: "onions",
+  beefBones: "bones",
+};
+
+/** What is said of the foods that are low, or "" of none. */
+export function lowLine(low: readonly FoodId[]): string {
+  if (!low.length) return "";
+  const [first, ...others] = low.map((id) => SHORT_NAMES[id]);
+  return others.length > 1
+    ? `Low: ${first} and ${others.length} more`
+    : `Low: ${[first, ...others].join(", ")}`;
+}
+
+const lowFoods = ({ stock }: GameSnapshot): readonly FoodId[] =>
+  stock.foods.filter(({ low }) => low).map(({ foodId }) => foodId);
+
+/**
+ * What a screen reader has to hear, as the low foods go from `known` to `low`:
+ * those that have just fallen low. It stays until one of them is no longer low.
+ */
+export function lowNews(said: readonly FoodId[], known: readonly FoodId[], low: readonly FoodId[]): readonly FoodId[] {
+  const fresh = low.filter((id) => !known.includes(id));
+  if (fresh.length) return fresh;
+  return said.every((id) => low.includes(id)) ? said : [];
+}
+
+/** Says each food as it falls low. It starts silent, and is not there before the lesson. */
+function LowNews({ game }: { game: GameSnapshot }) {
+  const low = lowFoods(game);
+  const [heard, setHeard] = useState<{ known: readonly FoodId[]; said: readonly FoodId[] }>({ known: low, said: [] });
+  if (low.join() !== heard.known.join()) {
+    setHeard({ known: low, said: lowNews(heard.said, heard.known, low) });
+  }
+  if (!game.stock.taughtBy) return null;
+  return (
+    <p className={styles.unseen} role="status">
+      {lowLine(heard.said)}
+    </p>
+  );
+}
+
 /** A fresh press of P, which pauses unless a panel is open. */
 export const isPauseKey = (event: KeyboardEvent, game: GameSnapshot): boolean =>
   !game.panel && isFreshPress(event, "p");
@@ -39,8 +86,8 @@ export const isPauseKey = (event: KeyboardEvent, game: GameSnapshot): boolean =>
 /**
  * The day, the time, the cash and any delivery waiting, with the Pause button
  * beside them if there is an `onPause` to call. Clicks pass through the bar to the game, but not through the
- * button. Only the delivery line is a live region: a screen reader must not be
- * told each time the clock moves.
+ * button. Only the delivery line and the news of low stock are live regions: a
+ * screen reader must not be told each time the clock moves.
  */
 export function StatusBar({
   game,
@@ -80,6 +127,13 @@ export function StatusBar({
         <p className={styles.door} role="status">
           {doorNews(atDoor(game))}
         </p>
+        {/* Seen here and heard from the line below, which is only said of news. */}
+        {lowFoods(game).length > 0 && (
+          <p className={styles.low} aria-hidden="true">
+            {lowLine(lowFoods(game))}
+          </p>
+        )}
+        <LowNews game={game} />
       </div>
       {onPause && (
         <button
@@ -111,8 +165,11 @@ export function DoorNews({ game }: { game: GameSnapshot }) {
     setHeard({ waiting, said: arrivalNews(heard.waiting, waiting) });
   }
   return (
-    <p className={styles.unseen} role="status">
-      {heard.said}
-    </p>
+    <>
+      <p className={styles.unseen} role="status">
+        {heard.said}
+      </p>
+      <LowNews game={game} />
+    </>
   );
 }

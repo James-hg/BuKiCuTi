@@ -11,6 +11,8 @@ import { dollars, duration, weight, when } from "./format";
 import { ignoreHeldEnter } from "./keys";
 import type { Dispatch, PanelProps } from "./panels";
 import { Sheet } from "./Sheet";
+import { StockAlerts } from "./StockAlerts";
+import { StockCall } from "./StockLesson";
 import { StockReport } from "./StockReport";
 import styles from "./OrderPanel.module.css";
 
@@ -195,10 +197,12 @@ export function OrderSheet({
           const name = `${foods[offer.foodId].name}, ${weight(offer.grams)}`;
           const most = stepPacks(form, offer.id, 1) === form;
           const mostId = `${reasonId}-${offer.id}`;
+          const low = game.stock.foods.find(({ foodId }) => foodId === offer.foodId)!.low;
           return (
             <li key={offer.id} className={styles.offer}>
               <p className={styles.details}>
                 <span className={styles.name}>{name}</span>
+                {low && <span className={styles.low}>Running low</span>}
                 <span>{dollars(offer.priceCents)}</span>
                 <span className={styles.small}>
                   {`${dollars((offer.priceCents * 100) / offer.grams)} per 100 g`}
@@ -281,6 +285,8 @@ export function OrderSheet({
         </div>
       </section>
       <CookCall game={game} dispatch={dispatch} />
+      <StockCall game={game} dispatch={dispatch} />
+      <StockAlerts game={game} dispatch={dispatch} />
       <StockReport game={game} />
     </Sheet>
   );
