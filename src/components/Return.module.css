@@ -1,0 +1,18 @@
+/* What is on the pause screen after weeks away. */
+
+.back {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+  font-weight: 400;
+  text-align: left;
+}
+
+.task {
+  font-weight: 600;
+}
+
+.note {
+  font-size: 0.875rem;
+}

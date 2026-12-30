@@ -1,0 +1,38 @@
+/* The day's figures, on the door sign's sheet. */
+
+.results {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.title {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.25rem;
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 12px;
+  padding: 4px 0;
+  border-bottom: 1px solid rgb(22 60 52 / 20%);
+}
+
+.row dd {
+  font-weight: 600;
+}
+
+/* A line of its own under the count. */
+.row .why {
+  width: 100%;
+  font-size: 0.875rem;
+  font-weight: 400;
+}

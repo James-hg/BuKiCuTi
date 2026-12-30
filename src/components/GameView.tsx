@@ -23,20 +23,20 @@ import styles from "./GameView.module.css";
 import { GuestPanel } from "./GuestPanel";
 import { IslandPanel } from "./IslandPanel";
 import { OrderPanel } from "./OrderPanel";
-import { PauseScreen } from "./PauseScreen";
+import { PauseScreen, type NightSave } from "./PauseScreen";
 import type { Dispatch, PanelProps } from "./panels";
 import { isActivation, Prompt } from "./Prompt";
 import { ShopNews, useShopNews } from "./ShopNews";
 import { idleWords, refusalWords, stoveNote } from "./ShopNews.words";
 import { SignPanel } from "./SignPanel";
-import { DoorNews, StatusBar } from "./StatusBar";
+import { dayAndTime, DoorNews, StatusBar } from "./StatusBar";
 import { StovePanel } from "./StovePanel";
 import { Tickets } from "./Tickets";
 import { NO_UI, nextUi } from "./uiState";
 import { WorkNote } from "./WorkNote";
 
 /** What is drawn for each open panel. One without an entry draws nothing. */
-const PANELS: Partial<Record<Panel, ComponentType<PanelProps>>> = {
+const PANELS: Partial<Record<Exclude<Panel, "sign">, ComponentType<PanelProps>>> = {
   fridge: FridgePanel,
   orders: OrderPanel,
   crate: CratePanel,
@@ -45,7 +45,6 @@ const PANELS: Partial<Record<Panel, ComponentType<PanelProps>>> = {
   book: BookPanel,
   island: IslandPanel,
   guests: GuestPanel,
-  sign: SignPanel,
 };
 
 const FIRST_VISIT: Visit = { awayMs: null, problem: null };
@@ -62,6 +61,11 @@ export function GameView() {
   const [paused, setPaused] = useState(false);
   /** For the pause screen: how long the player was away, and trouble with the save. */
   const [visit, setVisit] = useState(FIRST_VISIT);
+  /** A night is passing, and whether it is to be followed by the pause screen. */
+  const [night, setNight] = useState<"continue" | "save" | null>(null);
+  const [saved, setSaved] = useState<NightSave | null>(null);
+  /** "Start the next morning" was chosen while the player was busy. */
+  const morningDue = useRef(false);
   const [{ ui, takeFocus }, update] = useReducer(nextUi, NO_UI);
   const { news, say } = useShopNews(ui);
   const gameRef = useRef<ReturnType<typeof mountGame> | null>(null);
@@ -94,6 +98,9 @@ export function GameView() {
       update({ type: "reset" });
       setPaused(false);
       setVisit(FIRST_VISIT);
+      setNight(null);
+      setSaved(null);
+      morningDue.current = false;
     };
   }, [attempt]);
 
@@ -106,7 +113,39 @@ export function GameView() {
   const resume = useCallback(() => {
     gameRef.current?.setPaused(false);
     setVisit(goneOn);
+    setSaved(null);
   }, []);
+
+  const nextMorning = () => {
+    resume();
+    // The game refuses while the player is at work, so it is asked again after.
+    morningDue.current = !dispatch({ type: "startNextMorning" }).ok;
+  };
+
+  useEffect(() => {
+    if (!morningDue.current || !ui || ui.work || paused) return;
+    morningDue.current = !dispatch({ type: "startNextMorning" }).ok;
+  }, [ui, paused, dispatch]);
+
+  const sleep = useCallback(
+    (save: boolean) => {
+      if (!dispatch({ type: "sleep" }).ok) return;
+      setNight(save ? "save" : "continue");
+      if (!save) return;
+      setSaved("saving");
+      // The save that the night has just asked for.
+      void gameRef.current!.saved().then((ok) =>
+        // Not if the player has gone on meanwhile.
+        setSaved((now) => (now === "saving" ? (ok ? "saved" : "failed") : now)),
+      );
+    },
+    [dispatch],
+  );
+
+  const dawn = () => {
+    if (night === "save") pause();
+    setNight(null);
+  };
 
   const activate = useCallback(
     (focused: boolean) => {
@@ -147,7 +186,7 @@ export function GameView() {
     retry();
   };
 
-  const OpenPanel = ui?.panel ? PANELS[ui.panel] : undefined;
+  const OpenPanel = ui?.panel && ui.panel !== "sign" ? PANELS[ui.panel] : undefined;
 
   return (
     <main className={styles.root}>
@@ -157,7 +196,9 @@ export function GameView() {
         <PauseScreen
           game={ui}
           visit={visit}
+          saved={saved}
           onContinue={resume}
+          onNextMorning={nextMorning}
           onStartOver={startOver}
           onRetry={retry}
         />
@@ -196,9 +237,19 @@ export function GameView() {
           {!sheet && <ShopNews news={news} />}
         </div>
       )}
-      {ui && OpenPanel && (
+      {ui && (OpenPanel || ui.panel === "sign") && (
         <div key={ui.panel} ref={findSheet}>
-          <OpenPanel game={ui} dispatch={dispatch} />
+          {OpenPanel ? (
+            <OpenPanel game={ui} dispatch={dispatch} />
+          ) : (
+            <SignPanel game={ui} dispatch={dispatch} onSleep={sleep} />
+          )}
+        </div>
+      )}
+      {/* The night, over everything until it is light. */}
+      {ui && night && (
+        <div className={styles.night} onAnimationEnd={dawn}>
+          <p role="status">{dayAndTime(ui)}</p>
         </div>
       )}
       {/* A modal sheet hides the bar from screen readers, so arrivals are said

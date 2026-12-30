@@ -38,3 +38,9 @@
   outline: 3px solid var(--terracotta);
   outline-offset: 2px;
 }
+
+/* A lesser choice than the one before it. */
+.quiet {
+  background: transparent;
+  color: var(--pine);
+}

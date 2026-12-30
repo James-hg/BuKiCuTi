@@ -71,7 +71,9 @@ export const FORM_FIELD =
  * saving stops or starts to work. The keeper is closed by `dispose`.
  *
  * `siteInReach` is the spot the shopkeeper stands at, even while E does nothing
- * there, so that the screen can say why.
+ * there, so that the screen can say why. `saved` answers for the newest save asked
+ * for: false if it could not be written. A game that came back is saved again as
+ * soon as it goes on.
  */
 export function mountGame(
   host: HTMLElement,
@@ -85,6 +87,7 @@ export function mountGame(
   dispatch(command: Command): Reply;
   setPaused(paused: boolean): void;
   siteInReach(): ObjectId | null;
+  saved(): Promise<boolean>;
 } {
   let disposed = false;
   let teardown: (() => void) | null = null;
@@ -94,11 +97,18 @@ export function mountGame(
   let dropGesture = () => {};
   /** Saves the game, once there is one that may be saved. */
   let save = () => {};
+  let newestSave = Promise.resolve(false);
+  /** Came back from a save and has not gone on yet. */
+  let back = false;
   /** Another tab has the game, so this one never runs. */
   let elsewhere = false;
   const pause = pauseSwitch(document, window, (paused) => {
     if (paused) {
       dropGesture();
+      save();
+    } else if (back) {
+      // Written at once, or a reload would ask about the time away again.
+      back = false;
       save();
     }
     onPause(paused);
@@ -165,12 +175,14 @@ export function mountGame(
     // Not saved by this pause: until they go on, the last save tells how long
     // they were away.
     if (visit.awayMs !== null || elsewhere || visit.problem === "unreadable") pause.set(true);
+    back = visit.awayMs !== null && !elsewhere;
     /** Seconds played since the last save. */
     let unsaved = 0;
     let canSave = visit.problem !== "unavailable";
     save = () => {
       unsaved = 0;
-      void keeper.keep(game).then((kept) => {
+      newestSave = keeper.keep(game);
+      void newestSave.then((kept) => {
         if (disposed || kept === canSave) return;
         canSave = kept;
         onVisit({ awayMs: null, problem: kept ? null : "unavailable" });
@@ -520,6 +532,9 @@ export function mountGame(
     },
     siteInReach() {
       return reach?.() ?? null;
+    },
+    saved() {
+      return newestSave;
     },
   };
 }

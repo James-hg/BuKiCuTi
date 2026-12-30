@@ -3,17 +3,23 @@ import { describe, expect, it } from "vitest";
 import { Game } from "../game/core/game";
 import type { GameSnapshot } from "../game/core/snapshot";
 import type { Visit } from "../save/keeper";
-import { isContinueKey, PauseScreen } from "./PauseScreen";
+import { isContinueKey, type NightSave, PauseScreen } from "./PauseScreen";
 
 // Opening on top of a sheet, focus, and continuing on a key's release need a
 // real dialog: those are checked in a browser.
 const base = new Game().snapshot();
-const render = (changed: Partial<GameSnapshot> = {}, visit: Partial<Visit> = {}) =>
+const render = (
+  changed: Partial<GameSnapshot> = {},
+  visit: Partial<Visit> = {},
+  saved: NightSave | null = null,
+) =>
   renderToStaticMarkup(
     <PauseScreen
       game={{ ...base, ...changed }}
       visit={{ awayMs: null, problem: null, ...visit }}
+      saved={saved}
       onContinue={() => {}}
+      onNextMorning={() => {}}
       onStartOver={() => {}}
       onRetry={() => {}}
     />,
@@ -64,6 +70,45 @@ describe("PauseScreen", () => {
     expect(html.match(/<button /g)).toHaveLength(1);
     expect(html).toContain(">Try again</button>");
     expect(html).not.toMatch(/Continue|Start over|aria-keyshortcuts|Day 3|\$/);
+  });
+});
+
+const WEEKS_2 = 14 * 24 * 60 * 60 * 1000;
+
+describe("PauseScreen after a night", () => {
+  it.each([
+    ["saving", "Saving…"],
+    ["saved", "Saved. You can close this window."],
+    ["failed", "could not be saved"],
+  ] as const)("says that the night is %s", (saved, said) => {
+    expect(render({}, {}, saved)).toContain(said);
+  });
+
+  it("says a failed save once", () => {
+    const html = render({}, { problem: "unavailable" }, "failed");
+    expect(html).not.toContain("cannot be saved here");
+  });
+});
+
+describe("PauseScreen after weeks away", () => {
+  it("offers the next morning first, and going on where they were", () => {
+    const html = render({ day: 3 }, { awayMs: WEEKS_2 });
+    expect(html).toContain(">Welcome back</h2>");
+    expect(html).toContain("$40.00");
+    expect(html).toContain("Food: none");
+    expect(html).toContain("Waiting: nothing");
+    expect(html).toContain("Next: Learn Grandpa’s broth.");
+    expect(html).toMatch(/>Start the next morning<\/button><button [^>]*><span>Continue where I was<\/span>/);
+  });
+
+  it("is the usual pause just under two weeks", () => {
+    const html = render({}, { awayMs: WEEKS_2 - 1 });
+    expect(html).toContain(">Paused</h2>");
+    expect(html).not.toContain("next morning");
+  });
+
+  it("offers nothing while another tab has the game", () => {
+    expect(render({}, { awayMs: WEEKS_2, problem: "openElsewhere" })).not.toContain("next morning");
   });
 });
 

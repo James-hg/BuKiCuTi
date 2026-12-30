@@ -2,17 +2,20 @@
 
 import { useId } from "react";
 import {
+  CAFE_PAY_CENTS,
   FIRST_OPENING,
   FULL_LUNCH_HOURS,
   LAST_CLOSING,
   LATEST_OPENING,
+  MORNING,
   practiceGuests,
   SECONDS_PER_MINUTE,
   SHORT_LUNCH_HOURS,
 } from "../game/content/service";
 import type { Command } from "../game/core/commands";
 import type { GameSnapshot } from "../game/core/snapshot";
-import { timeOfDay, when } from "./format";
+import { DayResults } from "./DayResults";
+import { dollars, timeOfDay, when } from "./format";
 import { ignoreHeldEnter } from "./keys";
 import type { PanelProps } from "./panels";
 import { Sheet } from "./Sheet";
@@ -55,8 +58,88 @@ export function openingChoices({ shop, now, minuteOfDay }: GameSnapshot) {
     : [lunch(FULL_LUNCH_HOURS, "Full lunch"), lunch(SHORT_LUNCH_HOURS, "Short lunch")];
 }
 
-/** The sign by the door: opening the shop, and closing it early. */
-export function SignPanel({ game, dispatch }: PanelProps) {
+/** What the night will do to what is left out, a line for each. */
+export function nightWarnings({ crate, stove, hands, trays, dish }: GameSnapshot): string[] {
+  return [
+    crate.grams > 0 && "The delivery crate is not empty. Its food stays out all night and ages fast.",
+    (stove.servings > 0 || stove.brothReadyAt !== null) &&
+      `The broth is poured away at ${timeOfDay(MORNING)}.`,
+    (hands || trays.length > 0 || dish) && "What you carry stays out all night and ages fast.",
+  ].filter((line) => typeof line === "string");
+}
+
+/**
+ * The café next door, for a player who cannot afford to cook: the button while
+ * it can still take help today, or else when to come back.
+ */
+function cafeHelp(game: GameSnapshot, help: () => void) {
+  const { shop, minuteOfDay } = game;
+  if (!shop.stuck) return null;
+  const today = shop.phase === "morning" && minuteOfDay < LAST_CLOSING;
+  return (
+    <>
+      <p>You cannot afford the food for another batch.</p>
+      {today ? (
+        <button
+          type="button"
+          className={styles.turn}
+          onClick={(event) => {
+            if (event.detail < 2) help();
+          }}
+          onKeyDown={ignoreHeldEnter}
+        >
+          <span className={styles.name}>Help at the café next door</span>
+          <span>{`${dollars(CAFE_PAY_CENTS)}. Back at ${timeOfDay(LAST_CLOSING)}, no lunch today.`}</span>
+        </button>
+      ) : (
+        <p>The café next door needs help tomorrow morning.</p>
+      )}
+    </>
+  );
+}
+
+/**
+ * The night. `quiet` while there is still a day to be had, so that it is not
+ * taken for the way on.
+ */
+function sleepChoices(game: GameSnapshot, quiet: boolean, sleep: (save: boolean) => void) {
+  const choices = [
+    { save: false, name: "Sleep & continue" },
+    { save: true, name: "Sleep & save" },
+  ];
+  return (
+    <>
+      {nightWarnings(game).map((line) => (
+        <p key={line}>{line}</p>
+      ))}
+      {choices.map(({ save, name }) => (
+        <button
+          key={name}
+          type="button"
+          // Focus comes here when the café's button goes.
+          data-next={save ? undefined : true}
+          className={quiet || save ? `${styles.turn} ${styles.quiet}` : styles.turn}
+          onClick={(event) => {
+            if (event.detail < 2) sleep(save);
+          }}
+          onKeyDown={ignoreHeldEnter}
+        >
+          <span className={styles.name}>{name}</span>
+        </button>
+      ))}
+    </>
+  );
+}
+
+/**
+ * The sign by the door: opening the shop, closing it early, and the end of the
+ * day. `onSleep` passes the night, and with `save` says once it is written down.
+ */
+export function SignPanel({
+  game,
+  dispatch,
+  onSleep,
+}: PanelProps & Readonly<{ onSleep: (save: boolean) => void }>) {
   const kept = useKeptFocus();
   const reasonId = useId();
   const { shop, now } = game;
@@ -65,6 +148,8 @@ export function SignPanel({ game, dispatch }: PanelProps) {
     if (dispatch(command).ok) close();
   };
   const why = shop.phase === "morning" ? whyShut(game) : null;
+  // The sheet stays, to show what the afternoon paid.
+  const cafe = cafeHelp(game, () => dispatch({ type: "helpNextDoor" }));
 
   return (
     <Sheet title="Door sign" closeLabel="Close" onClose={close}>
@@ -91,6 +176,9 @@ export function SignPanel({ game, dispatch }: PanelProps) {
               </button>
             ))}
             {why && <p id={reasonId}>{why}</p>}
+            {cafe}
+            <p>Or end the day now. With no lunch there is no income today.</p>
+            {sleepChoices(game, true, onSleep)}
           </>
         )}
         {shop.phase === "open" && (
@@ -110,7 +198,14 @@ export function SignPanel({ game, dispatch }: PanelProps) {
           </>
         )}
         {shop.phase === "closing" && <p>The door is closed. Guests with a ticket are still served.</p>}
-        {shop.phase === "closed" && <p>The shop is closed for the day.</p>}
+        {shop.phase === "closed" && (
+          <>
+            <p>The shop is closed for the day.</p>
+            <DayResults game={game} />
+            {cafe}
+            {sleepChoices(game, false, onSleep)}
+          </>
+        )}
       </div>
     </Sheet>
   );

@@ -66,3 +66,35 @@
   outline: 3px solid var(--brass);
   outline-offset: 3px;
 }
+
+/* A short fade from dark into the new morning. */
+.night {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--pine);
+  color: var(--paper);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.75rem;
+  animation: dawn 1.2s ease-in forwards;
+}
+
+@keyframes dawn {
+  0%,
+  45% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+/* A cut instead. It still ends, which is what is waited for. */
+@media (prefers-reduced-motion: reduce) {
+  .night {
+    animation-duration: 1ms;
+  }
+}

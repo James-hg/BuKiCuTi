@@ -583,6 +583,32 @@ describe("saving", () => {
     unsaved.game.dispose();
   });
 
+  it("writes a game down as soon as a returning player goes on, and only that once", async () => {
+    const { game, keeper } = await mounted(keeperOf({ game: saved(), awayMs: 5000 }));
+    game.setPaused(false);
+    expect(keeper.keep).toHaveBeenCalledTimes(1);
+    game.setPaused(true);
+    game.setPaused(false);
+    expect(keeper.keep).toHaveBeenCalledTimes(2);
+    game.dispose();
+  });
+
+  it("saves the new morning after a night, and answers whether it was written", async () => {
+    let works = true;
+    const opened = saved();
+    const { game, goTo, must, keeper } = await mounted(keeperOf({ game: opened }, () => works));
+    goTo("sign");
+    must({ type: "interact" });
+    must({ type: "sleep" });
+    expect(await game.saved()).toBe(true);
+    expect(keeper.keep.mock.lastCall).toEqual([opened]);
+    expect([opened.clock.day, opened.clock.minuteOfDay, opened.panel]).toEqual([2, 7 * 60, null]);
+    works = false;
+    must({ type: "startNextMorning" });
+    expect(await game.saved()).toBe(false);
+    game.dispose();
+  });
+
   it("never runs or saves a game that is open in another tab", async () => {
     const { game, run, ui, pauses, keeper } = await mounted(
       keeperOf({ game: saved(), awayMs: 0, problem: "openElsewhere" }),
