@@ -47,6 +47,7 @@ export const BROTH_TO_SPARE = 8;
 
 /** How long the player is busy. */
 export const STUDY_TIME = 20;
+export const STOCK_STUDY_TIME = 15;
 export const PRACTICE_TIME = 10;
 export const BROTH_TIME = 5;
 export const TRAY_TIME = 3;

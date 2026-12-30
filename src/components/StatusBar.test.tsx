@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { Game } from "../game/core/game";
 import { gameInShop, openAt } from "../game/core/game.fake";
 import type { GameSnapshot } from "../game/core/snapshot";
-import { arrivalNews, DoorNews, doorNews, isPauseKey, StatusBar } from "./StatusBar";
+import { arrivalNews, DoorNews, doorNews, isPauseKey, lowLine, lowNews, StatusBar } from "./StatusBar";
 
 // Its place, and clicks passing through it, are checked in a browser.
 const base = new Game().snapshot();
@@ -158,4 +158,43 @@ it("starts silent inside a sheet, even with a delivery already waiting", () => {
   until(game, game.orderBook.orders[0].arrivesAt);
   const html = renderToStaticMarkup(<DoorNews game={game.snapshot()} />);
   expect(live(html)).toEqual([""]);
+});
+
+describe("low stock", () => {
+  const stock = (low: readonly string[], taughtBy: "book" | null = "book"): GameSnapshot["stock"] => ({
+    taughtBy,
+    mayStudy: false,
+    foods: base.stock.foods.map((food) => ({ ...food, low: low.includes(food.foodId) })),
+  });
+
+  it.each([
+    [[], ""],
+    [["mushrooms"], "Low: mushrooms"],
+    [["mushrooms", "beef"], "Low: mushrooms, beef"],
+    [["mushrooms", "beef", "onions"], "Low: mushrooms and 2 more"],
+    [["napaCabbage", "beefBones"], "Low: cabbage, bones"],
+  ] as const)("of %j is said as %j", (low, words) => {
+    expect(lowLine(low)).toBe(words);
+  });
+
+  it("is a line in the bar, with a live region that starts silent", () => {
+    const html = render({ stock: stock(["mushrooms"]) });
+    expect(html).toMatch(/<p[^>]*aria-hidden="true">Low: mushrooms<\/p>/);
+    expect(live(html)).toEqual(["", ""]);
+  });
+
+  it("is not there with nothing low", () => {
+    expect(render({ stock: stock([]) })).not.toContain("Low:");
+  });
+
+  it("has news only of a food that has just fallen low", () => {
+    expect(lowNews([], [], ["beef"])).toEqual(["beef"]);
+    // Still low, and nothing new: left as it is, so not read again.
+    const said = ["beef"] as const;
+    expect(lowNews(said, ["beef"], ["beef"])).toBe(said);
+    expect(lowNews(said, ["mushrooms", "beef"], ["beef"])).toBe(said);
+    expect(lowNews(said, ["beef"], ["mushrooms", "beef"])).toEqual(["mushrooms"]);
+    // Gone, so that it is news when it happens again.
+    expect(lowNews(said, ["beef"], [])).toEqual([]);
+  });
 });

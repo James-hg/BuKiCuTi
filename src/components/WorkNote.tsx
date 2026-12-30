@@ -3,6 +3,7 @@ import styles from "./WorkNote.module.css";
 
 const WORDS: Readonly<Record<Work["what"], string>> = {
   study: "Learning about the broth",
+  studyStock: "Learning the shelf count",
   practise: "Cooking a practice batch",
   cookBroth: "Starting the broth",
   makeTray: "Portioning a tray",

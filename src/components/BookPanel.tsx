@@ -9,6 +9,7 @@ import { weight, when } from "./format";
 import { ignoreHeldEnter } from "./keys";
 import type { PanelProps } from "./panels";
 import { Sheet } from "./Sheet";
+import { StockPage } from "./StockLesson";
 import { useKeptFocus } from "./StovePanel.focus";
 import styles from "./BookPanel.module.css";
 
@@ -31,6 +32,7 @@ export function BookPanel({ game, dispatch }: PanelProps) {
   const reading = game.work?.what === "study";
   // Taught by either, but the page is only read once the studying is done.
   const readable = game.recipe.taughtBy !== null && !reading;
+  const secondPage = game.stock.mayStudy || game.stock.taughtBy !== null;
 
   return (
     <Sheet
@@ -38,7 +40,7 @@ export function BookPanel({ game, dispatch }: PanelProps) {
       closeLabel="Close book"
       onClose={() => dispatch({ type: "closePanel" })}
     >
-      <div ref={kept} className={styles.page} data-busy={game.work !== null}>
+      <div ref={kept} className={styles.page} data-busy={game.work !== null && !secondPage}>
         <h3 className={styles.heading}>Grandpa&rsquo;s broth</h3>
         <p>{`${BATCH}. Makes ${BROTH_SERVINGS} servings.`}</p>
         <div role="status" className={styles.text}>
@@ -81,6 +83,7 @@ export function BookPanel({ game, dispatch }: PanelProps) {
           </>
         )}
       </div>
+      <StockPage game={game} dispatch={dispatch} />
     </Sheet>
   );
 }

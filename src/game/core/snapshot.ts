@@ -1,3 +1,4 @@
+import type { FoodId } from "../content/foods";
 import type { PotId } from "../content/menu";
 import type { DishesData } from "../kitchen/dishes";
 import type { Portion } from "../kitchen/food";
@@ -7,6 +8,7 @@ import type { Tray } from "../kitchen/tray";
 import type { Phase } from "../service/day";
 import type { GuestState } from "../service/guests";
 import type { DayResult } from "../service/result";
+import type { AlertsData } from "../trade/alerts";
 import type { Order } from "../trade/orderBook";
 import type { Report } from "../trade/report";
 import type { ObjectId, SceneId, Site } from "../types";
@@ -48,7 +50,7 @@ export type GuestView = Readonly<{
 
 /** What the player is busy with. Everything else waits until then. */
 export type Work = Readonly<{
-  what: "study" | "practise" | "cookBroth" | "makeTray" | "wash";
+  what: "study" | "studyStock" | "practise" | "cookBroth" | "makeTray" | "wash";
   from: number;
   until: number;
 }>;
@@ -100,4 +102,19 @@ export type GameSnapshot = Readonly<{
   result: DayResult;
   orders: readonly Order[];
   report: Report;
+  stock: Readonly<{
+    taughtBy: AlertsData["taughtBy"];
+    /** From the second morning on, until it is learned. */
+    mayStudy: boolean;
+    foods: readonly Readonly<{
+      foodId: FoodId;
+      grams: number;
+      /** Paid for and not yet collected. */
+      comingGrams: number;
+      /** Cooked or eaten, on average for each day that is over. */
+      usedPerDay: number;
+      level: number | null;
+      low: boolean;
+    }>[];
+  }>;
 }>;

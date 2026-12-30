@@ -75,6 +75,12 @@
   grid-column: 1 / -1;
 }
 
+/* Stock at its warning level, on a line of its own. */
+.low {
+  grid-column: 1 / -1;
+  color: var(--terracotta);
+}
+
 /* Takes no room while empty, but stays in the page to be heard when it fills. */
 .door:empty {
   position: absolute;

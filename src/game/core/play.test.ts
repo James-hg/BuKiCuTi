@@ -4,6 +4,7 @@ import { DISH_SETS } from "../content/service";
 import { suppliers } from "../content/suppliers";
 import { dice } from "../service/dice";
 import { foodBalance } from "../trade/report";
+import { foodIds } from "../trade/alerts";
 import type { Command } from "./commands";
 import type { Game } from "./game";
 import { conditionOf } from "../kitchen/food";
@@ -62,7 +63,7 @@ function sensible(game: Game, { chance, pick }: Luck): Command {
       if (recipe.learned) return chance() < 0.7 ? { type: "cookBroth" } : { type: "closePanel" };
       return { type: "practise", steps: chance() < 0.6 ? brothSteps : pick([[], brothSteps.toReversed()]) };
     case "book":
-      return { type: "study" };
+      return chance() < 0.5 ? { type: "study" } : { type: "studyStock" };
     case "island":
       if (hands) return { type: "put", to: "island" };
       if (island.trays.length && !dish && chance() < 0.4) {
@@ -71,6 +72,8 @@ function sensible(game: Game, { chance, pick }: Luck): Command {
       return { type: "makeTray", potId: pick(potIds) };
     case "orders": {
       if (chance() < 0.1) return { type: "study" };
+      if (chance() < 0.05) return { type: "studyStock" };
+      if (chance() < 0.15) return { type: "setAlert", foodId: pick(foodIds), grams: pick([null, 100, 600, 5000]) };
       const { id, offers } = pick(suppliers);
       return { type: "placeOrder", supplierId: id, basket: Object.fromEntries(offers.map((offer) => [offer.id, pick([0, 1, 1])])) };
     }
@@ -117,6 +120,8 @@ function wild(game: Game, { chance, pick }: Luck): Command {
     { type: "waitForDelivery" },
     { type: "setFridge", targetC: pick([1, 3, 10, 0, 11, 2.5]) },
     { type: "study" },
+    { type: "studyStock" },
+    { type: "setAlert", foodId: pick(foodIds), grams: pick([null, 0, 100, 2.5, 1e9]) },
     { type: "practise", steps: pick([brothSteps, []]) },
     { type: "cookBroth" },
     { type: "makeTray", potId: pick([...potIds, "soup" as PotId]) },
@@ -208,7 +213,8 @@ it("came across every result worth meeting", () => {
     "takeTray ok", "takeTray notFound", "takeTray handsFull", "putTray ok", "putTray handsEmpty", "putTray notFound",
     "placeOrder ok", "placeOrder tooExpensive", "placeOrder emptyOrder", "placeOrder badAmount",
     "receiveOrder ok", "receiveOrder notFound", "setFridge ok", "setFridge badAmount",
-    "study ok", "practise ok", "practise badSteps", "cookBroth ok", "cookBroth missingFood", "cookBroth stoveFull",
+    "study ok", "studyStock ok", "studyStock notNow", "setAlert ok", "setAlert notNow", "setAlert badAmount",
+    "practise ok", "practise badSteps", "cookBroth ok", "cookBroth missingFood", "cookBroth stoveFull",
     "makeTray ok", "makeTray missingFood", "takeOrder ok", "turnAway ok",
     "Heat the pot ok", "Lift the pot ok", "Serve ok", "Take payment ok", "Clear the table ok", "Wash up ok",
     "openShop ok", "openShop noBroth", "closeShop ok", "sleep ok", "helpNextDoor ok", "startNextMorning ok",

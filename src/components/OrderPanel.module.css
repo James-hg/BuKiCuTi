@@ -47,6 +47,11 @@
   font-size: 0.875rem;
 }
 
+.low {
+  color: var(--terracotta);
+  font-weight: 700;
+}
+
 .offers,
 .orders {
   list-style: none;

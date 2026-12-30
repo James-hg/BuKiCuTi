@@ -1,6 +1,7 @@
 import type { KitchenData } from "../kitchen/kitchen";
 import type { DayData } from "../service/day";
 import type { GuestsData } from "../service/guests";
+import { checkedGrams, usedByFood, type AlertsData, type Grams } from "../trade/alerts";
 import type { CashEntry } from "../trade/cashbook";
 import type { Order } from "../trade/orderBook";
 import { foodBalance } from "../trade/report";
@@ -26,6 +27,9 @@ export type GameData = Readonly<{
   guests: GuestsData;
   day: DayData;
   work: Work | null;
+  /** These two are missing from saves made before low stock alerts. */
+  alerts?: AlertsData;
+  usedBefore?: Grams;
 }>;
 
 export function saveGame(game: Game): GameData {
@@ -41,6 +45,8 @@ export function saveGame(game: Game): GameData {
     guests: game.guests.save(),
     day: game.day.save(),
     work: game.work,
+    alerts: game.alerts.save(),
+    usedBefore: game.usedBefore,
   };
 }
 
@@ -62,6 +68,12 @@ export function loadGame(data: unknown, scenes: Readonly<Record<SceneId, Scene>>
     game.guests.load(saved.guests);
     game.day.load(saved.day);
     game.work = saved.work;
+    if (saved.alerts !== undefined) game.alerts.load(saved.alerts);
+    // An older save has no count from this morning. What is used by now stands in until the next.
+    game.usedBefore =
+      saved.usedBefore === undefined
+        ? usedByFood(game.kitchen)
+        : checkedGrams(saved.usedBefore, (grams) => Number.isInteger(grams) && (grams as number) > 0);
     const { now, cashCents, report } = game.snapshot();
     const sound = Number.isInteger(now) && cashCents >= 0 && foodBalance(report) === 0;
     return sound ? game : null;

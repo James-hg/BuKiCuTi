@@ -1,3 +1,4 @@
+import type { FoodId } from "../content/foods";
 import type { BrothStep, PotId } from "../content/menu";
 import type { Basket } from "../trade/quote";
 import type { Cell, ObjectId } from "../types";
@@ -21,6 +22,9 @@ export type Command = Readonly<
   | { type: "placeOrder"; supplierId: string; basket: Basket }
   | { type: "waitForDelivery" }
   | { type: "receiveOrder"; orderId: string }
+  | { type: "studyStock" }
+  /** Null takes the alert away. */
+  | { type: "setAlert"; foodId: FoodId; grams: number | null }
   // Cooking
   | { type: "study" }
   | { type: "practise"; steps: readonly BrothStep[] }

@@ -489,3 +489,39 @@ describe("what is coming", () => {
     expect(snapshot.hands).toMatchObject({ grams: 200, lot: { id: "mushroom-01" } });
   });
 });
+
+describe("low stock on the order sheet", () => {
+  /** On the second morning, taught by the telephone, with a level set. */
+  function low(): Game {
+    const game = atDesk();
+    openAt(game, "sign");
+    game.dispatch({ type: "sleep" });
+    openAt(game, "orders");
+    game.dispatch({ type: "studyStock" });
+    while (game.work) game.tick(0.5);
+    game.dispatch({ type: "setAlert", foodId: "mushrooms", grams: 300 });
+    return game;
+  }
+
+  it("marks the food beside each pack that buys it, until enough is coming", () => {
+    const game = low();
+    const offers = (html: string) => texts(html.split("Your orders")[0], "li").map((parts) => parts.includes("Running low"));
+    expect(offers(sheet(game).html)).toEqual([true, true, false, false, false, false]);
+    order(game, { [SMALL]: 1 });
+    expect(offers(sheet(game).html)).toEqual([false, false, false, false, false, false]);
+  });
+
+  it("has the alerts after what is coming and above the stock report", () => {
+    const { html } = sheet(low());
+    const at = (text: string) => html.indexOf(text);
+    expect(at("Nothing on the way.")).toBeLessThan(at("Low stock alerts"));
+    expect(at("Low stock alerts")).toBeLessThan(at("Stock and cash"));
+  });
+
+  it("shows nothing of it on day 1", () => {
+    const { html } = sheet(atDesk());
+    expect(html).not.toContain("Harbour Produce said");
+    expect(html).not.toContain("Call Harbour");
+    expect(html).not.toContain("Low stock");
+  });
+});
