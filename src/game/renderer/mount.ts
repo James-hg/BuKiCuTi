@@ -1,12 +1,12 @@
 import type { Application, Container } from "pixi.js";
 import type { Keeper, Visit } from "../../save/keeper";
-import { shop, street } from "../content/scenes";
+import { guestPlaces, serviceSpots, shop, street } from "../content/scenes";
 import { refuse, type Command, type Reply } from "../core/commands";
 import type { Game } from "../core/game";
 import { offerAt } from "../core/offer";
-import type { GameSnapshot, Panel } from "../core/snapshot";
+import type { GameSnapshot, GuestView, Panel } from "../core/snapshot";
 import type { Actor, ObjectId, Point, Scene, SceneId, Site } from "../types";
-import { toCell } from "../world/grid";
+import { cellCenter, toCell } from "../world/grid";
 import {
   besidePanel,
   clampCamera,
@@ -22,8 +22,10 @@ import {
 } from "./camera";
 import type { RejectCue } from "./cue";
 import type { DoorFrame, DoorGlow } from "./door";
+import type { GuestArt, GuestLook } from "./guest";
 import { bindInput } from "./input";
 import { project } from "./projection";
+import type { TableState } from "./shop";
 import { transitionShare } from "./transition";
 
 const MAX_RESOLUTION = 2;
@@ -33,6 +35,18 @@ const DOOR_ZOOM = 1.6;
 const PANEL_MARGIN_PX = 24;
 /** Seconds of play between saves when the player does nothing. */
 const SAVE_EVERY = 10;
+/** Round a standing guest, head to feet, in projected px from the feet. */
+const GUEST_OUTLINE: readonly Point[] = [
+  { x: -8, y: -62 }, { x: 8, y: -62 }, { x: 14, y: -44 },
+  { x: 13, y: 2 }, { x: -13, y: 2 }, { x: -14, y: -44 },
+];
+/** What the sheet about a guest keeps clear: those waiting, and whoever asks them. */
+const GUESTS_VIEW: Box = boxRound(
+  [...guestPlaces.waiting, serviceSpots.guests.approach].flatMap((cell) => {
+    const feet = project(cellCenter(cell));
+    return GUEST_OUTLINE.map(({ x, y }) => ({ x: feet.x + x, y: feet.y + y }));
+  }),
+);
 const prefersStill = () =>
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 /** Where keys such as Home and E keep their usual text-editing meaning. */
@@ -55,6 +69,9 @@ export const FORM_FIELD =
  * that comes back opens paused, and one open in another tab stays so. `onVisit`
  * hears how the player comes back before `onUi` hears anything, and later on if
  * saving stops or starts to work. The keeper is closed by `dispose`.
+ *
+ * `siteInReach` is the spot the shopkeeper stands at, even while E does nothing
+ * there, so that the screen can say why.
  */
 export function mountGame(
   host: HTMLElement,
@@ -67,10 +84,12 @@ export function mountGame(
   dispose(): void;
   dispatch(command: Command): Reply;
   setPaused(paused: boolean): void;
+  siteInReach(): ObjectId | null;
 } {
   let disposed = false;
   let teardown: (() => void) | null = null;
   let send: ((command: Command) => Reply) | null = null;
+  let reach: (() => ObjectId | null) | null = null;
   /** Forgets a press or drag under way, so it cannot act after a pause. */
   let dropGesture = () => {};
   /** Saves the game, once there is one that may be saved. */
@@ -90,6 +109,7 @@ export function mountGame(
     save = () => {};
     keeper.close();
     send = null;
+    reach = null;
     const run = teardown;
     teardown = null;
     run?.();
@@ -98,7 +118,7 @@ export function mountGame(
   const start = async () => {
     const opening = keeper.open();
     // All load on demand so Pixi stays out of server rendering.
-    const [pixi, streetArt, shopArt, actorArt, doorArt, kitchen, spotArt, cues] =
+    const [pixi, streetArt, shopArt, actorArt, doorArt, kitchen, spotArt, cues, guestArt] =
       await Promise.all([
         import("pixi.js"),
         import("./street"),
@@ -108,6 +128,7 @@ export function mountGame(
         import("./kitchen"),
         import("./spots"),
         import("./cue"),
+        import("./guest"),
       ]);
     if (disposed) return;
 
@@ -158,6 +179,16 @@ export function mountGame(
 
     addBackdrop(app);
     const crateGlow = spotArt.createCrateGlow();
+    /** The guests as the last snapshot had them, and a picture for each. */
+    let here: GameSnapshot["guests"] = [];
+    const pictures = new Map<string, GuestArt>();
+    /** Whether a tap landed on a guest in line, or else on one at the table. */
+    const isOnGuest = (px: Point, waiting: boolean) =>
+      here.some((guest) => {
+        if ((guest.place !== null) !== waiting) return false;
+        const feet = project(guestStands(guest).at);
+        return guestArt.isGuestHit({ x: px.x - feet.x, y: px.y - feet.y });
+      });
     // The shop changes with the snapshot that tells of it, seen or not.
     const publish = publisher(game, (snapshot) => {
       showBoxes();
@@ -185,14 +216,16 @@ export function mountGame(
             : piece
               ? doorArt.createGlow(piece.outline)
               : site.id === "guests"
-                ? noGlow(new pixi.Container())
+                ? // Moved to the guest it goes round.
+                  doorArt.createGlow(GUEST_OUTLINE)
                 : doorArt.createDoorGlow(site.cell, frame);
         const isHit = (px: Point) => {
           // Only what is showing takes the tap.
           if (site.id === "crate" && crateHasBoxes(game)) return spotArt.FULL_CRATE.isHit(px);
+          // A guest at the table is a tap on the table.
+          if (site.id === "table" && isOnGuest(px, false)) return true;
           if (piece) return piece.isHit(px);
-          // Guests are tapped on themselves, once S3-006 draws them.
-          if (site.id === "guests") return false;
+          if (site.id === "guests") return isOnGuest(px, true);
           return site.id === "fridge"
             ? doorArt.isFridgeHit(site.cell, px)
             : doorArt.isDoorHit(site.cell, px, frame);
@@ -219,7 +252,39 @@ export function mountGame(
       shopArt.setCrateFull(views.shop.world, full);
       crateGlow.setFull(full);
     };
-    const showService = ({ island, stove }: GameSnapshot) => {
+    const guestGlow = views.shop.spots.find(({ site }) => site.id === "guests")!.glow;
+    /** One picture for each guest who is here, where they now are. */
+    const showGuests = (guests: GameSnapshot["guests"]) => {
+      here = guests;
+      for (const [id, art] of pictures) {
+        if (guests.some((guest) => guest.id === id)) continue;
+        art.destroy({ children: true });
+        pictures.delete(id);
+      }
+      for (const guest of guests) {
+        let art = pictures.get(guest.id);
+        if (!art) {
+          art = guestArt.drawGuest(guest.look as GuestLook);
+          art.label = guest.id;
+          streetArt.addToStreet(views.shop.world, art);
+          pictures.set(guest.id, art);
+        }
+        const { at, seated } = guestStands(guest);
+        art.setSeated(seated);
+        actorArt.placeActor(art, at);
+      }
+      // The outline goes round whoever E would ask.
+      const next = guests.find(({ state }) => state === "atDoor");
+      if (!next) return;
+      const feet = project(guestStands(next).at);
+      guestGlow.art.position.set(feet.x, feet.y);
+      guestGlow.art.zIndex = feet.y + 1;
+    };
+    const showService = (snapshot: GameSnapshot) => {
+      const { guests, island, stove, shop: { phase } } = snapshot;
+      showGuests(guests);
+      shopArt.setTable(views.shop.world, tableState(snapshot));
+      shopArt.setSignOpen(views.shop.world, phase === "open");
       shopArt.setTrays(views.shop.world, island.trays.length > 0);
       shopArt.setStove(views.shop.world, {
         broth: stove.servings > 0 || stove.brothReadyAt !== null,
@@ -332,6 +397,7 @@ export function mountGame(
     const panelBox = (panel: Panel | null): Box | null => {
       if (!panel) return null;
       if (panel === "fridge") return doorArt.FRIDGE_VIEW;
+      if (panel === "guests") return GUESTS_VIEW;
       return isPiece(panel) ? spotArt.SPOT_ART[panel].view : null;
     };
 
@@ -399,6 +465,7 @@ export function mountGame(
     host.appendChild(app.canvas);
     observer.observe(host);
 
+    reach = () => game.shopkeeper.site?.id ?? null;
     send = (command) => {
       // `arrive` is this renderer's own, sent when the move through a door ends.
       if (command.type === "arrive" || pause.paused()) return refuse("notNow");
@@ -450,6 +517,9 @@ export function mountGame(
     },
     setPaused(paused) {
       if (paused || !elsewhere) pause.set(paused);
+    },
+    siteInReach() {
+      return reach?.() ?? null;
     },
   };
 }
@@ -516,14 +586,6 @@ type Spot = Readonly<{
   glow: DoorGlow;
 }>;
 
-/** For a spot with no art of its own to light. */
-const noGlow = (art: Container): DoorGlow => ({
-  art,
-  setReady() {},
-  flash() {},
-  tick() {},
-});
-
 /** `box` drawn in by `by` px on every side. */
 const inset = ({ left, top, right, bottom }: Box, by: number): Box => ({
   left: left + by,
@@ -531,6 +593,38 @@ const inset = ({ left, top, right, bottom }: Box, by: number): Box => ({
   right: right - by,
   bottom: bottom - by,
 });
+
+/**
+ * The world point a guest's feet are on, and whether they sit: in line by the
+ * door, beside their stool on the way to it, or on it.
+ */
+export function guestStands({ place, state }: GuestView): Readonly<{ at: Point; seated: boolean }> {
+  if (place !== null) {
+    // No more than these can wait.
+    const last = guestPlaces.waiting.length - 1;
+    return { at: cellCenter(guestPlaces.waiting[Math.min(place, last)]), seated: false };
+  }
+  if (state === "sittingDown") return { at: cellCenter(guestPlaces.besideSeat), seated: false };
+  return { at: guestPlaces.seat, seated: true };
+}
+
+/** The food is on the table from the moment it is served until it is cleared. */
+export function tableState({ guests, tableDirty }: GameSnapshot): TableState {
+  if (tableDirty) return "dirty";
+  return guests.some(({ state }) => state === "eating" || state === "done") ? "laid" : "bare";
+}
+
+/** The smallest box round some points. */
+function boxRound(points: readonly Point[]): Box {
+  const xs = points.map(({ x }) => x);
+  const ys = points.map(({ y }) => y);
+  return {
+    left: Math.min(...xs),
+    top: Math.min(...ys),
+    right: Math.max(...xs),
+    bottom: Math.max(...ys),
+  };
+}
 
 /** Boxes stand by the door while an order waits there or the crate holds food. */
 export function crateHasBoxes({ kitchen, orderBook, clock }: Game): boolean {

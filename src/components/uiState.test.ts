@@ -70,6 +70,12 @@ describe("which prompt takes focus", () => {
     expect(state.ui?.now).toBe(base.now + 2);
   });
 
+  it("is the next one, after a sheet that shut with nothing to offer", () => {
+    const shut = [show({ panel: "guests" }), show({})];
+    expect(after(...shut, show({ prompt: fridge })).takeFocus).toBe(true);
+    expect(after(...shut, show({ prompt: fridge }), show({}), show({ prompt: exit })).takeFocus).toBe(false);
+  });
+
   it("is forgotten when the game goes away", () => {
     expect(after(show({ panel: "fridge" }), { type: "reset" })).toBe(NO_UI);
   });

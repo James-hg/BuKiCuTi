@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { street } from "../game/content/scenes";
-import { isActivation, Prompt } from "./Prompt";
+import { isActivation, isMeant, Prompt } from "./Prompt";
 
 const [entry] = street.sites;
 
@@ -20,6 +20,20 @@ describe("Prompt", () => {
 
   it("never takes focus by markup", () => {
     expect(html).not.toMatch(/autofocus/i);
+  });
+});
+
+describe("isMeant", () => {
+  it("takes a click on the words it began on, or one with no press seen", () => {
+    expect([isMeant(1, "Serve", "Serve"), isMeant(0, null, "Serve")]).toEqual([true, true]);
+  });
+
+  it("ignores a press begun before the words changed", () => {
+    expect(isMeant(1, "Heat the pot", "Lift the pot")).toBe(false);
+  });
+
+  it("ignores the second click of a double click", () => {
+    expect(isMeant(2, "Take payment", "Take payment")).toBe(false);
   });
 });
 

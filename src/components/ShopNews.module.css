@@ -1,0 +1,22 @@
+/* GameView places it, and lets clicks through. */
+.corner {
+  max-width: 100%;
+}
+
+/* On a sheet it covers the title for a moment, and no button. */
+.onSheet {
+  position: absolute;
+  inset: 8px 12px auto 12px;
+  pointer-events: none;
+}
+
+.news {
+  max-width: 340px;
+  padding: 8px 14px;
+  border: 2px solid var(--pine);
+  border-radius: 6px;
+  background: var(--pine);
+  color: var(--paper);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}

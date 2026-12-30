@@ -1,0 +1,64 @@
+/* What is on the sheet about the guest at the door. */
+
+.guest {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 16px;
+}
+
+.words {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.25rem;
+}
+
+.pots {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  list-style: none;
+}
+
+.pot {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--pine);
+  color: var(--paper);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.name {
+  font-weight: 600;
+}
+
+.ready {
+  grid-column: 1 / -1;
+  font-size: 0.875rem;
+}
+
+/* Quieter than the pots. */
+.turnAway {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--pine);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--pine);
+  font: inherit;
+  cursor: pointer;
+}
+
+.pot:focus-visible,
+.turnAway:focus-visible {
+  outline: 3px solid var(--terracotta);
+  outline-offset: 2px;
+}

@@ -17,7 +17,8 @@ export const NO_UI: UiState = { ui: null, takeFocus: false, carry: false };
 
 /**
  * A prompt takes focus when it replaces a panel, or when the prompt used just
- * before it had focus. Otherwise focus stays where the player left it.
+ * before it had focus. After a panel that shut with nothing to offer, the next
+ * prompt takes it. Otherwise focus stays where the player left it.
  */
 export function nextUi(state: UiState, action: UiAction): UiState {
   switch (action.type) {
@@ -28,7 +29,10 @@ export function nextUi(state: UiState, action: UiAction): UiState {
     case "show": {
       const { ui } = action;
       // Decided once, as a prompt appears.
-      if (!ui.prompt || ui.prompt === state.ui?.prompt) return { ...state, ui };
+      if (!ui.prompt || ui.prompt === state.ui?.prompt) {
+        const shutOnNothing = !!state.ui?.panel && !ui.panel && !ui.prompt;
+        return { ...state, ui, carry: state.carry || shutOnNothing };
+      }
       return { ui, takeFocus: state.carry || !!state.ui?.panel, carry: false };
     }
   }
