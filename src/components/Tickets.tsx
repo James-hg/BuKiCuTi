@@ -13,9 +13,10 @@ type Line = Readonly<{ text: string; urgent: boolean }>;
 const PLACES = ["First in line", "Second in line"];
 
 /** A guest's line: the pot written down, where they are and how long they wait. */
-export function guestLine({ ticket, place, state, patienceEnds }: GuestView, now: number): Line {
+export function guestLine({ ticket, place, state, patienceEnds, cup }: GuestView, now: number): Line {
   const pot = ticket ? menu[ticket].name : "Not asked yet";
-  const where = place === null ? "At the table" : PLACES[place];
+  const spot = place === null ? "At the table" : PLACES[place];
+  const where = cup ? `${spot} · has tea` : spot;
   if (patienceEnds === null) {
     return { text: `${pot} · ${where} · ${state === "done" ? "wants to pay" : "eating"}`, urgent: false };
   }

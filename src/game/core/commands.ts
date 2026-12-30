@@ -32,6 +32,9 @@ export type Command = Readonly<
   | { type: "practise"; steps: readonly BrothStep[] }
   | { type: "cookBroth" }
   | { type: "makeTray"; potId: PotId }
+  // Tea for the line
+  | { type: "makeTea" }
+  | { type: "putTeaAway" }
   // Guests
   | { type: "takeOrder"; guestId: string; potId: PotId }
   | { type: "turnAway"; guestId: string }
@@ -57,6 +60,7 @@ export type Act = Readonly<
   | { type: "collect" }
   | { type: "clearTable" }
   | { type: "wash" }
+  | { type: "pourTea" }
 >;
 
 /** Why nothing happened. */

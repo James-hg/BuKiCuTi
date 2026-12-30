@@ -18,6 +18,7 @@ export function offerAt(game: Game): Offer | null {
 
   switch (site.id) {
     case "guests":
+      if (shopkeeper.tea && guests.withoutTea(clock.now).length) return act("pourTea", "Pour tea");
       return guests.toAsk(clock.now) ? plain : null;
     case "table": {
       const guest = guests.atTable(clock.now);

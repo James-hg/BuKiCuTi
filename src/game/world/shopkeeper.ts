@@ -2,6 +2,7 @@ import { wearPerMinute, type Portion } from "../kitchen/food";
 import type { Dish } from "../kitchen/stove";
 import { wearTray, type Tray } from "../kitchen/tray";
 import { ROOM_C } from "../content/newGame";
+import { TEA } from "../content/story";
 import type { Actor, Cell, Scene, SceneId, Site } from "../types";
 import { cellCenter } from "./grid";
 import { nearbySite } from "./interaction";
@@ -17,17 +18,21 @@ export type ShopkeeperData = Readonly<{
   hands: Portion | null;
   trays: readonly Tray[];
   dish: Dish | null;
+  /** Missing from saves made before tea. */
+  tea?: number;
 }>;
 
 /**
  * The player's character: where they are and what they carry. That is loose food,
- * or some trays, or one hot pot, and never two of these together.
+ * or some trays, or one hot pot, or tea, and never two of these together.
  */
 export class Shopkeeper {
   /** Loose food, from one lot at a time. */
   hands: Portion | null = null;
   trays: readonly Tray[] = [];
   dish: Dish | null = null;
+  /** Cups of tea in the pot they carry. */
+  tea = 0;
   /** A new object whenever they move or take a route. */
   actor: Readonly<Actor>;
 
@@ -36,7 +41,7 @@ export class Shopkeeper {
   }
 
   get emptyHanded(): boolean {
-    return !this.hands && !this.trays.length && !this.dish;
+    return !this.hands && !this.trays.length && !this.dish && !this.tea;
   }
 
   /** What they can use from where they stand. */
@@ -71,11 +76,13 @@ export class Shopkeeper {
   }
 
   save(): ShopkeeperData {
-    const { scene, actor, hands, trays, dish } = this;
-    return { scene: scene.id, actor, hands, trays, dish };
+    const { scene, actor, hands, trays, dish, tea } = this;
+    return { scene: scene.id, actor, hands, trays, dish, tea };
   }
 
-  load({ actor, hands, trays, dish }: ShopkeeperData, scene: Scene): void {
+  load({ actor, hands, trays, dish, tea = 0 }: ShopkeeperData, scene: Scene): void {
+    if (!Number.isInteger(tea) || tea < 0 || tea > TEA.cups) throw new Error("Damaged tea");
+    this.tea = tea;
     this.scene = scene;
     this.actor = actor;
     this.hands = hands;

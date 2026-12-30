@@ -22,6 +22,13 @@ const sheet = (game: Game, guestId = "guest-1-1", dispatch: Dispatch = game.disp
 const GARDEN = "Write down Garden pot, ¥7.00, 0 trays ready";
 
 describe("the sheet about a guest", () => {
+  it("says who has a cup of tea", () => {
+    const game = asking();
+    expect(sheet(game).html).not.toContain("cup of tea");
+    game.guests.pourTea(1, game.clock.now);
+    expect(words(sheet(game).html)).toContain("They have a cup of tea.");
+  });
+
   it("gives their words, and the three pots with prices and trays ready", () => {
     const game = asking();
     game.shopkeeper.trays = [tray("garden")];

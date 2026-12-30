@@ -12,6 +12,7 @@ import {
   SITTING_DOWN,
   wantedShare,
 } from "../content/service";
+import { TEA } from "../content/story";
 import { dice } from "./dice";
 
 /** Why a guest went. Only "paid" is a good one. */
@@ -31,6 +32,10 @@ export type Guest = Readonly<{
   servedAt: number | null;
   leftAt: number | null;
   left: Leaving | null;
+  /** When they were given a cup. Missing means none. */
+  teaAt?: number;
+  /** Which wait the cup lengthens: the one running as it was poured. */
+  teaFor?: "order" | "food";
 }>;
 
 export type GuestState =
@@ -59,10 +64,18 @@ export function guestState(guest: Guest, now: number): GuestState {
 }
 
 /** When they will give up, or null if they will not. */
-export function patienceEnds({ arrivesAt, orderedAt, servedAt, leftAt }: Guest): number | null {
+export function patienceEnds({ arrivesAt, orderedAt, servedAt, leftAt, teaFor }: Guest): number | null {
   if (servedAt !== null || leftAt !== null) return null;
-  return orderedAt === null ? arrivesAt + DOOR_PATIENCE : orderedAt + FOOD_PATIENCE;
+  return orderedAt === null
+    ? arrivesAt + DOOR_PATIENCE + (teaFor === "order" ? TEA.patience : 0)
+    : orderedAt + FOOD_PATIENCE + (teaFor === "food" ? TEA.patience : 0);
 }
+
+/** Whether only the tea kept them: they ordered, or were served, after they would have gone. */
+export const stayedForTea = ({ arrivesAt, orderedAt, servedAt, teaFor }: Guest): boolean =>
+  teaFor === "order"
+    ? orderedAt !== null && orderedAt >= arrivesAt + DOOR_PATIENCE
+    : teaFor === "food" && servedAt !== null && servedAt >= orderedAt! + FOOD_PATIENCE;
 
 const IN_LINE: readonly GuestState[] = ["atDoor", "ordered"];
 const AT_TABLE: readonly GuestState[] = ["sittingDown", "seated", "eating", "done"];
@@ -130,6 +143,20 @@ export class Guests {
   /** The first in line whom nobody has asked. */
   toAsk(now: number): Guest | undefined {
     return this.list.find((guest) => guestState(guest, now) === "atDoor");
+  }
+
+  /** Those in line who have had no cup, the first to come first. */
+  withoutTea(now: number): Guest[] {
+    return this.line(now).filter(({ teaAt }) => teaAt === undefined);
+  }
+
+  /** A cup each, while there are cups. Returns how many were poured. */
+  pourTea(cups: number, now: number): number {
+    const served = this.withoutTea(now).slice(0, cups);
+    for (const guest of served) {
+      this.change(guest, { teaAt: now, teaFor: guest.orderedAt === null ? "order" : "food" });
+    }
+    return served.length;
   }
 
   /** Tickets still waiting for food, the oldest first. */

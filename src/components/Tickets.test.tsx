@@ -41,6 +41,13 @@ describe("Tickets", () => {
     ]);
   });
 
+  it("says who has a cup of tea", () => {
+    const game = opened();
+    untilGuest(game, 0, "atDoor");
+    game.guests.pourTea(4, game.clock.now);
+    expect(lines(render(game), "Guests")).toEqual(["Not asked yet · First in line · has tea · 40 min left"]);
+  });
+
   it("makes under ten minutes stand out by a mark, words and a frame", () => {
     const game = opened();
     untilGuest(game, 0, "atDoor");

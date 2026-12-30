@@ -18,6 +18,8 @@ export type Report = Readonly<{
   binnedGrams: number;
   openingCents: number;
   spentCents: number;
+  /** Spent on tea for the line, which is not food. */
+  teaCents: number;
   earnedCents: number;
   cashCents: number;
 }>;
@@ -44,6 +46,7 @@ export function makeReport(
     openingCents: cents(({ reason }) => reason === "opening"),
     // Turned round without making -0 of nothing.
     spentCents: 0 - cents(({ reason }) => reason === "order"),
+    teaCents: 0 - cents(({ reason }) => reason === "tea"),
     earnedCents: cents(({ reason }) => reason === "sale" || reason === "cafe"),
     cashCents: cashbook.balanceCents,
   };

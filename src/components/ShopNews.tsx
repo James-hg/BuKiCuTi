@@ -43,6 +43,9 @@ export function shopNews(before: GameSnapshot, after: GameSnapshot): string | nu
   if (before.shop.phase === "open" && (phase === "closing" || phase === "closed")) {
     return "The door is closed.";
   }
+  const cupped = new Set(before.guests.filter(({ cup }) => cup).map(({ id }) => id));
+  const poured = after.guests.filter(({ id, cup }) => cup && !cupped.has(id)).length;
+  if (poured) return `Poured ${poured} ${poured === 1 ? "cup" : "cups"} of tea.`;
   const known = new Set(before.guests.map(({ id }) => id));
   if (after.guests.some(({ id, state }) => state === "atDoor" && !known.has(id))) {
     return "A guest is at the door.";

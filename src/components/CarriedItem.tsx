@@ -8,10 +8,13 @@ import { lotName } from "./lotText";
 import { groupName, trayGroups } from "./TrayList.groups";
 import styles from "./CarriedItem.module.css";
 
-type Held = Pick<GameSnapshot, "hands" | "trays" | "dish">;
+type Held = Pick<GameSnapshot, "hands" | "trays" | "dish" | "tea">;
 
-/** What is in hand, in words: loose food, trays or a hot pot. Null when empty. */
-export function carrying({ hands, trays, dish }: Held): string | null {
+const cups = (count: number) => `${count} ${count === 1 ? "cup" : "cups"}`;
+
+/** What is in hand, in words: loose food, trays, a hot pot or tea. Null when empty. */
+export function carrying({ hands, trays, dish, tea }: Held): string | null {
+  if (tea.cups) return `Carrying tea · ${cups(tea.cups)}`;
   if (hands) return `Carrying ${lotName(hands.lot)} · ${weight(hands.grams)} · ${conditionOf(hands)}`;
   if (dish) {
     const { name } = menu[dish.tray.potId];
@@ -29,10 +32,11 @@ export function carrying({ hands, trays, dish }: Held): string | null {
  * sheet, or null. `lists` is what the sheet has to take.
  */
 export function cannotTake(
-  { hands, trays, dish }: Held,
+  { hands, trays, dish, tea }: Held,
   lists: Readonly<{ trays: boolean; lots: boolean }>,
 ): string | null {
   if (!lists.trays && !lists.lots) return null;
+  if (tea.cups) return "Pour the tea, or put it away at the island, before taking anything.";
   if (dish) return "Serve the hot pot, or throw it away, before taking anything.";
   if (hands) {
     return lists.trays ? `Put the ${lotName(hands.lot)} down before taking a tray.` : null;

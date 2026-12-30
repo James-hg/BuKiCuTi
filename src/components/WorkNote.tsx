@@ -7,6 +7,7 @@ const WORDS: Readonly<Record<Work["what"], string>> = {
   practise: "Cooking a practice batch",
   cookBroth: "Starting the broth",
   makeTray: "Portioning a tray",
+  makeTea: "Making tea",
   wash: "Washing up",
 };
 
