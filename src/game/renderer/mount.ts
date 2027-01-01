@@ -2,7 +2,7 @@ import type { Application, Container } from "pixi.js";
 import type { Keeper, Visit } from "../../save/keeper";
 import { guestPlaces, serviceSpots, shop, street } from "../content/scenes";
 import { refuse, type Command, type Reply } from "../core/commands";
-import type { Game } from "../core/game";
+import { STORY_COMMANDS, type Game } from "../core/game";
 import { offerAt } from "../core/offer";
 import type { GameSnapshot, GuestView, Panel } from "../core/snapshot";
 import type { Actor, ObjectId, Point, Scene, SceneId, Site } from "../types";
@@ -496,7 +496,12 @@ export function mountGame(
     reach = () => game.shopkeeper.site?.id ?? null;
     send = (command) => {
       // `arrive` is this renderer's own, sent when the move through a door ends.
-      if (command.type === "arrive" || pause.paused()) return refuse("notNow");
+      if (command.type === "arrive") return refuse("notNow");
+      // The story is also told from behind the pause screen, and the pause holds
+      // throughout. Not in a tab that does not have the game.
+      if (pause.paused() && (elsewhere || !STORY_COMMANDS.includes(command.type))) {
+        return refuse("notNow");
+      }
       const wasOpen = game.panel !== null;
       const reply = game.dispatch(command);
       if (!reply.ok) return reply;

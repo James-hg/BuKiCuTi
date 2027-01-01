@@ -15,6 +15,7 @@
 import { writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { LOAD_MS } from "./browser.mjs";
 import { has, play, player, starts } from "./player.mjs";
 
@@ -61,8 +62,17 @@ const AFTER_LUNCH = [
 const FIRST_PAGE =
   "Day 1. My first lunch. 3 people paid, and I took ¥24.00. It is a small room, but it is mine.";
 
+/**
+ * A step may say what a run that plays on from this day does in its place. This
+ * marks one that only checks the game, which such a run leaves out.
+ */
+const CHECK = null;
+
+/** The lunch is over once the bar no longer says until when it is open. */
+const lunchOver = (texts) => !texts.game.some((line) => line.startsWith("Open until "));
+
 /** Each step of the day, in order. */
-const steps = (page) => {
+export const steps = (page) => {
   const { reads, shows, carrying, walkTo, keyUntil, pressE, open, shut, close } = player(page);
 
   /** Waits for the work to be done: its note ends in an ellipsis. */
@@ -288,13 +298,8 @@ const steps = (page) => {
         await close();
       },
     ],
-    [
-      "Reload with a tray in hand",
-      async () => {
-        await takeTray("Garden pot");
-        await reload(["Carrying 1 tray · Garden pot, Fresh", "¥28.50"]);
-      },
-    ],
+    ["Take a tray from the fridge", () => takeTray("Garden pot")],
+    ["Reload with a tray in hand", () => reload(["Carrying 1 tray · Garden pot, Fresh", "¥28.50"]), CHECK],
     [
       "Open for the practice lunch",
       async () => {
@@ -314,11 +319,13 @@ const steps = (page) => {
     [
       "Reload with the pot on the fire",
       () => reload(["Garden pot · At the table · ", "Garden pot: heating, ready in "], { guest: true }),
+      CHECK,
     ],
     ["Serve the first guest", () => serve("Garden pot")],
     [
       "Reload while the guest eats",
       () => reload(["Garden pot · At the table · eating"], { guest: true }),
+      CHECK,
     ],
     ["Take ¥7.00 and clear the table", () => pay("Garden pot", "¥7.00", "¥35.50")],
     [
@@ -347,8 +354,10 @@ const steps = (page) => {
         await openSign();
         await page.press("Close early");
         await shut();
-        await page.waitFor("the lunch to be over", (texts) => !texts.game.some((line) => line.startsWith("Open until ")));
+        await page.waitFor("the lunch to be over", lunchOver);
       },
+      // On a fast clock the two hours may have run out, with nothing left to close.
+      ["Wait for the lunch to be over", () => page.waitFor("the lunch to be over", lunchOver, 2 * 60_000)],
     ],
     [
       "Count what is left: 5 servings, 1.125 kg of food and ¥52.50",
@@ -410,6 +419,7 @@ const steps = (page) => {
         await page.waitFor("the second morning", starts("game", "Day 2 · 7:"));
         await shows("¥52.50");
       },
+      CHECK,
     ],
     [
       "The second morning: no broth, the dishes as left, every gram accounted for",
@@ -420,8 +430,11 @@ const steps = (page) => {
         await close();
         await report(...AFTER_LUNCH);
       },
+      CHECK,
     ],
   ];
 };
 
-await play(steps, "a day of service played, with every gram and cent accounted for");
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await play(steps, "a day of service played, with every gram and cent accounted for");
+}

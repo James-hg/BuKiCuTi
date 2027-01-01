@@ -13,7 +13,8 @@
     "test": "vitest run",
     "art": "node tools/art/render.mjs",
     "play": "node tools/play/day.mjs",
-    "play:stock": "node tools/play/sprint2.mjs"
+    "play:stock": "node tools/play/sprint2.mjs",
+    "play:story": "node tools/play/story.mjs"
   },
   "dependencies": {
     "next": "16.5.3",

@@ -10,7 +10,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { serviceSpots } from "@/game/content/scenes";
-import { refuse, type Command } from "@/game/core/commands";
+import { refuse } from "@/game/core/commands";
 import type { Panel } from "@/game/core/snapshot";
 import type { PageId } from "@/game/story/story";
 import { mountGame } from "@/game/renderer/mount";
@@ -132,17 +132,6 @@ export function GameView() {
     setSaved(null);
   }, []);
 
-  /**
-   * Says something of the story, also from behind the pause screen: the game
-   * goes on for that one command, with no time for a tick, and is held again.
-   */
-  const tellStory = (command: Command) => {
-    if (paused) gameRef.current?.setPaused(false);
-    const reply = dispatch(command);
-    if (paused) gameRef.current?.setPaused(true);
-    return reply;
-  };
-
   /** The name on the first page: the door opens and the clock starts. */
   const openDoor = (shopName: string) => {
     resume();
@@ -150,7 +139,7 @@ export function GameView() {
   };
 
   const closePage = () => {
-    if (reading) tellStory({ type: "readPage", page: reading });
+    if (reading) dispatch({ type: "readPage", page: reading });
     setReading(null);
   };
 
@@ -241,7 +230,7 @@ export function GameView() {
           onStartOver={startOver}
           onRetry={retry}
           onBegin={() => setNaming(true)}
-          onDecline={() => tellStory({ type: "declineStory" })}
+          onDecline={() => dispatch({ type: "declineStory" })}
           onJournal={() => setJournal(true)}
         />
       )}
@@ -303,7 +292,7 @@ export function GameView() {
           game={ui}
           problem={visit.problem}
           onName={(shopName) => {
-            tellStory({ type: "beginStory", shopName });
+            dispatch({ type: "beginStory", shopName });
             setNaming(false);
           }}
           onBack={() => setNaming(false)}

@@ -388,6 +388,49 @@ describe("a paused game", () => {
     game.dispose();
   });
 
+  it("takes the story's commands and stays paused, with nothing moving", async () => {
+    const { game, app, run, ui, actor, tap, pauses, must, keeper } = await mounted();
+    tap(...PAVEMENT);
+    run(0.3);
+    game.setPaused(true);
+    const [at, now] = [actor(), ui().now];
+    const still = () => {
+      run(5);
+      expect([pauses(), actor(), ui().now, app.ticker.started]).toEqual([[true], at, now, true]);
+    };
+
+    const kept = keeper.keep.mock.calls.length;
+    must({ type: "declineStory" });
+    expect([ui().story.joined, keeper.keep.mock.calls.length]).toEqual([false, kept + 1]);
+    still();
+    must({ type: "beginStory", shopName: "Lotus" });
+    expect([ui().story.joined, ui().story.shopName]).toEqual([true, "Lotus"]);
+    still();
+    expect(game.dispatch({ type: "readPage", page: "founding" })).toEqual({ ok: false, reason: "notFound" });
+    still();
+
+    expect(game.dispatch({ type: "walk", goal: { x: 8, y: 7 } })).toEqual(refused);
+    expect(game.dispatch({ type: "interact" })).toEqual(refused);
+    game.dispose();
+  });
+
+  it("reads a journal page and stays paused", async () => {
+    const saved = gameInShop();
+    saved.story.pages = ["founding"];
+    const { game, ui, pauses, must } = await mounted(keeperOf({ game: saved, awayMs: 1000 }));
+    expect(ui().story.pages).toEqual(["founding"]);
+    must({ type: "readPage", page: "founding" });
+    expect([ui().story.pages, ui().story.read, pauses()]).toEqual([[], ["founding"], [true]]);
+    game.dispose();
+  });
+
+  it("takes none of the story in a tab that does not have the game", async () => {
+    const { game, keeper } = await mounted(keeperOf({ problem: "openElsewhere" }));
+    expect(game.dispatch({ type: "declineStory" })).toEqual(refused);
+    expect(keeper.keep).not.toHaveBeenCalled();
+    game.dispose();
+  });
+
   it("stops in mid-step, with the clock, and goes on from the same moment", async () => {
     const { game, run, ui, actor, tap } = await mounted();
     tap(...PAVEMENT);
