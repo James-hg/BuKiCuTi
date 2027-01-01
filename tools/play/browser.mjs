@@ -185,6 +185,14 @@ async function connect(port, onEvent) {
   return { send, close: () => socket.close() };
 }
 
+/** Runs in the page before the game does: the game's clock goes `speed` times as fast. */
+function hurry(speed) {
+  const now = performance.now.bind(performance);
+  const frame = window.requestAnimationFrame.bind(window);
+  performance.now = () => now() * speed;
+  window.requestAnimationFrame = (act) => frame((time) => act(time * speed));
+}
+
 /**
  * Runs in the page before the game does. It only watches: on every frame, for
  * what no single look afterwards could catch.
@@ -315,8 +323,11 @@ async function startChrome({ width, height }) {
   return { port, remove };
 }
 
-/** A headless Chrome showing `url` in a view of `width` by `height` CSS px. */
-export async function openChrome(url, { width, height }) {
+/**
+ * A headless Chrome showing `url` in a view of `width` by `height` CSS px. With
+ * a `speed`, time passes that many times as fast in the game.
+ */
+export async function openChrome(url, { width, height, speed = 1 }) {
   if (!chromePath || !existsSync(chromePath)) {
     throw new Error(`Chrome not found at ${chromePath}. Set CHROME_PATH.`);
   }
@@ -358,7 +369,9 @@ export async function openChrome(url, { width, height }) {
     await cdp.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
     // The page believes it is in front, whatever else the computer is doing.
     await cdp.send("Emulation.setFocusEmulationEnabled", { enabled: true });
-    await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: `(${watch})();(${eyes})();` });
+    // First, so that what watches the game is on the same clock.
+    const clock = speed === 1 ? "" : `(${hurry})(${speed});`;
+    await cdp.send("Page.addScriptToEvaluateOnNewDocument", { source: `${clock}(${watch})();(${eyes})();` });
     await cdp.send("Page.navigate", { url });
   } catch (error) {
     await close();
@@ -410,6 +423,18 @@ export async function openChrome(url, { width, height }) {
     await cdp.send("Input.dispatchMouseEvent", { ...at, type: "mouseReleased", buttons: 0 });
   };
 
+  /** Goes to another page, and waits for the game there to draw. */
+  async function arrive(what, go) {
+    await check();
+    await evaluate("window.robotBefore = true");
+    await go();
+    const drawn = "!window.robotBefore && document.querySelectorAll('canvas').length === 1";
+    // While the page is changing there is nothing to ask.
+    if (!(await until(() => evaluate(drawn).catch(() => false), LOAD_MS))) {
+      throw new Error(`The game did not come back after ${what}.\n${await screen()}`);
+    }
+  }
+
   return {
     check,
     texts,
@@ -442,16 +467,9 @@ export async function openChrome(url, { width, height }) {
       await cdp.send("Input.dispatchKeyEvent", { ...event, type: "keyUp" });
     },
     /** Loads the page again, as a player would, and waits for the new one to draw. */
-    async reload() {
-      await check();
-      await evaluate("window.robotBefore = true");
-      await cdp.send("Page.reload");
-      const drawn = "!window.robotBefore && document.querySelectorAll('canvas').length === 1";
-      // While the page is changing there is nothing to ask.
-      if (!(await until(() => evaluate(drawn).catch(() => false), LOAD_MS))) {
-        throw new Error(`The game did not come back after a reload.\n${await screen()}`);
-      }
-    },
+    reload: () => arrive("a reload", () => cdp.send("Page.reload")),
+    /** Opens `address`, and waits for the game there to draw. */
+    visit: (address) => arrive(`going to ${address}`, () => cdp.send("Page.navigate", { url: address })),
     /** A picture of a part of the view, to compare with another one. */
     async picture(clip) {
       // Two frames, so that what has just changed is painted.

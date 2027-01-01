@@ -102,10 +102,11 @@ async function step(name, action) {
 }
 
 /**
- * Builds and serves the game, then plays the steps that `steps(page)` gives, in
- * order. `passed` is what to say at the end. Sets the exit code on a failure.
+ * Builds and serves the game, then plays the steps that `steps(page, url)` gives,
+ * in order. `passed` is what to say at the end. With a `speed`, the game's clock
+ * runs that many times as fast. Sets the exit code on a failure.
  */
-export async function play(steps, passed) {
+export async function play(steps, passed, { speed } = {}) {
   const started = Date.now();
   let server;
   let page;
@@ -114,9 +115,9 @@ export async function play(steps, passed) {
     await step("Build the game", build);
     await step(`Serve it and open Chrome at ${VIEW.width}×${VIEW.height}`, async () => {
       server = await startServer();
-      page = await openChrome(server.url, VIEW);
+      page = await openChrome(server.url, { ...VIEW, speed });
     });
-    for (const [name, action] of steps(page)) {
+    for (const [name, action] of steps(page, server.url)) {
       await step(name, async () => {
         await action();
         await healthy(page);

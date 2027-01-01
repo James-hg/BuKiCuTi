@@ -51,8 +51,8 @@ const ARRIVAL = {
 /** A morning this young is still as good as new. */
 const FRESH_MORNING = 30;
 const DAY_MINUTES = 24 * 60;
-/** Said by the player, not done by the shopkeeper, so work does not hold them up. */
-const STORY_COMMANDS: readonly Command["type"][] = ["beginStory", "declineStory", "readPage"];
+/** Said by the player, not done by the shopkeeper, so neither work nor the pause holds them up. */
+export const STORY_COMMANDS: readonly Command["type"][] = ["beginStory", "declineStory", "readPage"];
 
 /** One whole game. The screen sends it commands and draws its snapshots. */
 export class Game {
